@@ -9,7 +9,11 @@ on:
       asset_name:
         description: Asset file name
         required: true
-        default: SoulSeen-1.0.0.apk
+        default: SoulSeen-1.1.0.apk
+      tag:
+        description: Release tag
+        required: true
+        default: v1.1.0
 
 permissions:
   contents: write
@@ -29,5 +33,5 @@ jobs:
       - name: Attach it to the release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.0
+          tag_name: ${{ inputs.tag }}
           files: out/${{ inputs.asset_name }}
