@@ -1,0 +1,25 @@
+name: Bootstrap
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sync the source from the bundle
+        run: |
+          curl -fsSL -o /tmp/s.zip "https://github.com/soul-technologies/SoulSeen/releases/download/v1.0.0/SoulSeen-source.zip"
+          mkdir -p /tmp/s
+          unzip -q /tmp/s.zip -d /tmp/s
+          rsync -a --delete --exclude '.git' /tmp/s/ ./
+          git config user.email "soulseen@build.local"
+          git config user.name "SoulSeen build"
+          git add -A
+          git commit -m "SoulSeen 1.0.0 source" || echo "nothing to commit"
+          git push origin HEAD:main || echo "push skipped"
