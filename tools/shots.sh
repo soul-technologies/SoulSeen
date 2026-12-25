@@ -214,16 +214,20 @@ dump_ui() {
 MODEL=$(adb shell getprop ro.product.model | tr -d '\r')
 echo "device name: $MODEL"
 echo "picker step 0: $(dump_ui 0)"
-tap_text "show roots" || tap_text "more options" || true
+tap_text "more options" || true
 sleep 2
 echo "picker step 1: $(dump_ui 1)"
-tap_text "$MODEL" || tap_text "internal storage" || true
+tap_text "show internal storage" || true
 sleep 2
 echo "picker step 2: $(dump_ui 2)"
-# The folder his phone actually uses, walked the way he would walk it.
-tap_text "Android" || true
+tap_text "show roots" || true
 sleep 2
 echo "picker step 3: $(dump_ui 3)"
+tap_text "$MODEL" || tap_text "internal storage" || true
+sleep 3
+echo "picker step 4: $(dump_ui 4)"
+tap_text "Android" || true
+sleep 2
 tap_text "media" || true
 sleep 2
 tap_text "com.whatsapp" || true
@@ -232,19 +236,10 @@ tap_text "WhatsApp" || true
 sleep 2
 tap_text "Media" || true
 sleep 2
-if [ -z "$(python3 tools/tap.py 'use this folder' "$OUT/picker-3.xml" 2>/dev/null)" ]; then
-  # fall back to the older WhatsApp folder at the top of the phone's storage
-  tap_text "show roots" || true
-  sleep 1
-  tap_text "$MODEL" || true
-  sleep 2
-  tap_text "WhatsApp" || true
-  sleep 2
-fi
-echo "picker step 3: $(dump_ui 3)"
+echo "picker step 5: $(dump_ui 5)"
 tap_text "use this folder" || tap_text "select this folder" || true
 sleep 3
-echo "picker step 4: $(dump_ui 4)"
+echo "picker step 6: $(dump_ui 6)"
 tap_text "allow" || true
 sleep 4
 adb logcat -d > "$OUT/logcat.txt" 2>/dev/null || true
