@@ -42,11 +42,17 @@ class ListenerService : NotificationListenerService() {
         if (flags and Notification.FLAG_ONGOING_EVENT != 0) return
         if (flags and Notification.FLAG_GROUP_SUMMARY != 0) return
         if (flags and Notification.FLAG_FOREGROUND_SERVICE != 0) return
-        if (!Prefs.capture(pkg)) return
+        if (!Prefs.capture(pkg)) {
+            Log.i(App.TAG, "SEEN skip pkg=" + pkg + " reason=not-enabled")
+            return
+        }
 
         val extras = n.extras ?: return
         val parsed = NotifParser.parse(flatten(extras), sbn.postTime)
-        if (parsed.isEmpty()) return
+        if (parsed.isEmpty()) {
+            Log.i(App.TAG, "SEEN skip pkg=" + pkg + " reason=no-text")
+            return
+        }
         Prefs.noteKnown(pkg)
 
         val app = applicationContext

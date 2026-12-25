@@ -2,7 +2,9 @@ package com.soultechnologies.soulseen
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Build
@@ -21,8 +23,13 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.TextView
+import java.util.Locale
 
 class MainActivity : Activity() {
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(DebugLang.wrap(newBase))
+    }
 
     private lateinit var frame: FrameLayout
     private lateinit var tabBar: LinearLayout
@@ -194,8 +201,27 @@ class MainActivity : Activity() {
                 Prefs.noteKnown(pkg)
             }
             "clear" -> Db.get(this).deleteAll()
+            "lang" -> {
+                Prefs.forcedLang = data.getQueryParameter("tag")
+                recreate()
+                return
+            }
         }
         show(current)
+    }
+}
+
+/** Debug builds only: forces a language so the emulator can photograph the Arabic UI. */
+object DebugLang {
+    fun wrap(base: Context): Context {
+        if (!BuildConfig.DEBUG) return base
+        val tag = Prefs.forcedLang ?: return base
+        val locale = Locale.forLanguageTag(tag)
+        Locale.setDefault(locale)
+        val config = Configuration(base.resources.configuration)
+        config.setLocale(locale)
+        config.setLayoutDirection(locale)
+        return base.createConfigurationContext(config)
     }
 }
 

@@ -100,6 +100,12 @@ object Prefs {
             sp.edit().putString("safTree", v).apply()
         }
 
+    var forcedLang: String?
+        get() = sp.getString("forcedLang", null)
+        set(v) {
+            sp.edit().putString("forcedLang", v).apply()
+        }
+
     var lastCapture: Long
         get() = sp.getLong("lastCapture", 0L)
         set(v) {

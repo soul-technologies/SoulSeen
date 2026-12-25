@@ -19,7 +19,13 @@ adb shell settings put global transition_animation_scale 0 >/dev/null 2>&1 || tr
 adb shell settings put global animator_duration_scale 0 >/dev/null 2>&1 || true
 
 # 1) the exact file he will install
-if [ -n "${SIGNED_APK_URL:-}" ] && curl -fsSL -o /tmp/signed.apk "$SIGNED_APK_URL"; then
+SIGNED_RC=1
+if [ -n "${SIGNED_APK_URL:-}" ]; then
+  curl -fsSL -o /tmp/signed.apk "$SIGNED_APK_URL"
+  SIGNED_RC=$?
+  echo "signed APK download exit=$SIGNED_RC"
+fi
+if [ "$SIGNED_RC" = "0" ]; then
   echo "the signed release APK downloaded: $(stat -c %s /tmp/signed.apk) bytes"
   if adb install -r -t /tmp/signed.apk; then
     echo "ok: the signed APK installed"
@@ -72,6 +78,11 @@ adb logcat -c >/dev/null 2>&1 || true
 # Let the debug build accept the shell's notifications, then post real ones.
 adb shell am start -a android.intent.action.VIEW -d "soulseen://debug/enable?pkg=com.android.shell" -n "$DBG/.MainActivity" >/dev/null 2>&1 || true
 sleep 4
+for i in $(seq 1 20); do
+  if adb logcat -d | grep -q "SEEN listener connected"; then break; fi
+  sleep 1
+done
+if adb logcat -d | grep -q "SEEN listener connected"; then echo "listener connected before posting"; else echo "warn: listener not connected yet"; fi
 adb shell cmd notification post --tag seen1 -t "أحمد" "السلام عليكم، وصلت البيت؟" >/dev/null 2>&1 || echo "warn: notification 1 not posted"
 sleep 2
 adb shell cmd notification post --tag seen2 -t "منى" "هتيجي بكرة الساعة كام؟" >/dev/null 2>&1 || echo "warn: notification 2 not posted"
@@ -99,6 +110,15 @@ adb shell am start -a android.intent.action.VIEW -d "soulseen://tab/settings" -n
 sleep 4
 adb exec-out screencap -p > "$OUT/$API-05-settings.png"
 
+adb shell am start -a android.intent.action.VIEW -d "soulseen://debug/lang?tag=ar" -n "$DBG/.MainActivity" >/dev/null 2>&1
+sleep 3
+adb shell am start -n "$DBG/.MainActivity" >/dev/null 2>&1
+sleep 4
+adb exec-out screencap -p > "$OUT/$API-06-arabic-messages.png"
+adb shell am start -a android.intent.action.VIEW -d "soulseen://tab/statuses" -n "$DBG/.MainActivity" >/dev/null 2>&1
+sleep 4
+adb exec-out screencap -p > "$OUT/$API-07-arabic-statuses.png"
+
 adb logcat -d > "$OUT/logcat.txt" 2>/dev/null || true
 
 check() {
@@ -112,6 +132,8 @@ check() {
 check "SEEN main start" "the app started"
 check "SEEN listener connected" "the notification listener connected"
 check "SEEN captured pkg=com.android.shell" "a real notification was captured and stored"
+echo "=== why anything was skipped ==="
+grep "SEEN skip" "$OUT/logcat.txt" | tail -8 || true
 
 if [ "$API" = "29" ]; then
   check "SEEN statuses=3" "the three status files were found"
