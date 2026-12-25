@@ -233,6 +233,19 @@ class MainActivity : Activity() {
                 }.start()
                 return
             }
+            "pick" -> {
+                // Used by the test run: opens the real system folder picker on a folder.
+                val path = data.getQueryParameter("path") ?: "Android/media/com.whatsapp/WhatsApp/Media"
+                val initial = Uri.parse(
+                    "content://com.android.externalstorage.documents/document/primary%3A" +
+                        Uri.encode(path, "/")
+                )
+                val pick = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+                pick.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+                pick.putExtra("android.provider.extra.INITIAL_URI", initial)
+                startActivityForResult(pick, 101)
+                return
+            }
             "saf" -> {
                 // Used by the test run: reads a folder tree the way the picker would.
                 val tree = data.getQueryParameter("tree") ?: return

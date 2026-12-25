@@ -48,7 +48,7 @@ object Statuses {
 
     private fun scanInner(c: Context): ScanResult {
         val checks = ArrayList<FolderCheck>()
-        val found = LinkedHashMap<String, StatusItem>()
+        val found = LinkedHashMap<String, StatusItem>()   // keyed by name+size: one row per status, however it was found
         var dirs = 0
         var blocked = false
 
@@ -75,7 +75,7 @@ object Statuses {
                 dirs++
                 val files = listStatuses(dir)
                 checks.add(FolderCheck(dir.absolutePath, files.size, if (files.isEmpty()) "empty" else "read"))
-                for (item in files) found[item.uri] = item
+                for (item in files) found[keyOf(item)] = item
             }
         }
 
@@ -83,7 +83,7 @@ object Statuses {
             val extra = fromMediaStore(c)
             if (extra.isNotEmpty()) checks.add(FolderCheck("MediaStore", extra.size, "indexed by the phone"))
             for (item in extra) {
-                if (!found.containsKey(item.uri)) found[item.uri] = item
+                if (!found.containsKey(keyOf(item))) found[keyOf(item)] = item
             }
         } catch (t: Throwable) {
             Log.w(App.TAG, "SEEN mediastore failed", t)
@@ -97,7 +97,7 @@ object Statuses {
             val fromTree = scanTree(c, Uri.parse(tree))
             checks.add(FolderCheck("the folder you chose", fromTree.size, if (fromTree.isEmpty()) "empty" else "read"))
             if (fromTree.isNotEmpty()) usedSaf = true
-            for (item in fromTree) if (!found.containsKey(item.uri)) found[item.uri] = item
+            for (item in fromTree) if (!found.containsKey(keyOf(item))) found[keyOf(item)] = item
         }
 
         val items = found.values.sortedByDescending { it.modified }
@@ -222,6 +222,8 @@ object Statuses {
         }
         for (id in subDirs) walkTree(c, tree, id, depth + 1, out)
     }
+
+    private fun keyOf(item: StatusItem): String = item.name + ":" + item.size
 
     /** How many photos and videos a folder he picked holds, for the confirmation message. */
     fun scanTreeCount(c: Context, tree: Uri): Int = try {

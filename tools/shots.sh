@@ -167,21 +167,54 @@ grep "SEEN skip" "$OUT/logcat.txt" | tail -8 || true
 
 if [ "$API" = "29" ]; then
   check "SEEN statuses=5" "all five status files were found"
+  PICKED=$(grep "SEEN folder path=the folder you chose" "$OUT/logcat.txt" | tail -1 | grep -o 'n=[0-9]*' | head -1 | cut -d= -f2)
+  if [ "${PICKED:-0}" -gt 0 ]; then
+    echo "ok: the folder he picked gave $PICKED files"
+  else
+    echo "FAIL: the folder he picked gave nothing"
+    fail=1
+  fi
+  if grep -q "source=auto+saf" "$OUT/logcat.txt"; then
+    echo "ok: the picked folder was merged into the list"
+  else
+    echo "note: the picked folder did not change the source line this time"
+  fi
 else
   echo "note: the exact count is only required on API 29, where legacy storage exists"
 fi
 
-# The folder he picks: the app is handed a real tree URI with a real grant, exactly
-# like the picker gives it, and must read the statuses inside it and merge them in.
-TREE="content://com.android.externalstorage.documents/tree/primary%3AAndroid%2Fmedia%2Fcom.whatsapp%2FWhatsApp%2FMedia%2F.Statuses"
-adb shell am start -a android.intent.action.VIEW --grant-read-uri-permission \
-  -d "soulseen://debug/saf?tree=$TREE" -n "$ACT" >/dev/null 2>&1 || true
-for i in $(seq 1 15); do
-  adb logcat -d > "$OUT/logcat.txt" 2>/dev/null || true
-  if grep -q "SEEN saf tree n=" "$OUT/logcat.txt"; then break; fi
-  sleep 1
-done
-grep "SEEN saf tree n=" "$OUT/logcat.txt" | tail -2 || true
+tap_text() {
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  adb shell cat /sdcard/ui.xml > /tmp/ui.xml 2>/dev/null
+  local xy
+  xy=$(python3 tools/tap.py "$1" /tmp/ui.xml)
+  if [ -n "$xy" ]; then
+    adb shell input tap $xy >/dev/null 2>&1
+    echo "tapped '$1' at $xy"
+    return 0
+  fi
+  echo "could not find '$1' on the screen"
+  return 1
+}
+
+# The folder he picks, driven the way a person drives it: the app opens the real
+# Android folder picker, the test taps "Use this folder", and the app must then read
+# the statuses inside it and merge them into the list.
+echo "=== the folder picker, driven for real"
+adb shell am start -a android.intent.action.VIEW -d "soulseen://tab/statuses" -n "$ACT" >/dev/null 2>&1
+sleep 3
+adb shell am start -a android.intent.action.VIEW -d "soulseen://debug/pick" -n "$ACT" >/dev/null 2>&1
+sleep 5
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+adb shell cat /sdcard/ui.xml > "$OUT/picker.xml" 2>/dev/null || true
+tap_text "use this folder" || tap_text "select this folder" || true
+sleep 3
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+adb shell cat /sdcard/ui.xml > "$OUT/picker2.xml" 2>/dev/null || true
+tap_text "allow" || true
+sleep 4
+adb logcat -d > "$OUT/logcat.txt" 2>/dev/null || true
+grep -E "SEEN statuses=|SEEN folder path=the folder you chose" "$OUT/logcat.txt" | tail -4 || true
 
 # Every item must really open: photos decode, videos have a readable stream.
 adb shell am start -a android.intent.action.VIEW -d "soulseen://debug/probe" -n "$ACT" >/dev/null 2>&1 || true
