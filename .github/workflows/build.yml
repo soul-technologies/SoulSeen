@@ -14,7 +14,7 @@ on:
       tag:
         description: Release tag to publish on
         required: true
-        default: v1.1.0
+        default: v1.1.2
       refresh_source:
         description: Replace the source in the repo from the bundle
         type: boolean
@@ -23,9 +23,6 @@ on:
 
 permissions:
   contents: write
-
-env:
-  VER: 1.1.1
 
 jobs:
   build:
@@ -51,8 +48,14 @@ jobs:
           git config user.email "soulseen@build.local"
           git config user.name "SoulSeen build"
           git add -A
-          git commit -m "SoulSeen $VER source" || echo "nothing to commit"
+          git commit -m "SoulSeen source" || echo "nothing to commit"
           git push origin HEAD:main || echo "push skipped"
+
+      - name: Read the version from the source
+        run: |
+          V=$(grep -oE 'versionName = "[^"]+"' app/build.gradle.kts | head -1 | cut -d'"' -f2)
+          echo "VER=$V" >> "$GITHUB_ENV"
+          echo "this build is $V"
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -88,7 +91,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ inputs.tag }}
-          files: out/SoulSeen-1.1.1-unsigned.apk
+          files: out/SoulSeen-${{ env.VER }}-unsigned.apk
 
   phone:
     name: SoulSeen on Android API ${{ matrix.api }}
