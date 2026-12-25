@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
-# Runs on the emulator: installs SoulSeen, feeds it real notifications and a real
-# statuses folder, then captures what a person would see. Fails loudly.
+# Runs on the emulator. First it installs the real signed APK and checks that it
+# launches; then it installs the debug build, feeds it real notifications and a
+# real statuses folder, and captures what a person would see.
 set -uo pipefail
 OUT="${1:-shots}"
 API="${2:-unknown}"
 mkdir -p "$OUT"
-PKG=com.soultechnologies.soulseen
-COMP="$PKG/com.soultechnologies.soulseen.ListenerService"
+REL=com.soultechnologies.soulseen
+DBG=com.soultechnologies.soulseen.debug
+COMP="$DBG/com.soultechnologies.soulseen.ListenerService"
+fail=0
 
 adb wait-for-device
 echo "booted; settling"
@@ -15,24 +18,36 @@ adb shell settings put global window_animation_scale 0 >/dev/null 2>&1 || true
 adb shell settings put global transition_animation_scale 0 >/dev/null 2>&1 || true
 adb shell settings put global animator_duration_scale 0 >/dev/null 2>&1 || true
 
-APK=""
-if [ -n "${SIGNED_APK_URL:-}" ]; then
-  if curl -fsSL -o /tmp/signed.apk "$SIGNED_APK_URL"; then
-    APK=/tmp/signed.apk
-    echo "using the signed release APK"
+# 1) the exact file he will install
+if [ -n "${SIGNED_APK_URL:-}" ] && curl -fsSL -o /tmp/signed.apk "$SIGNED_APK_URL"; then
+  echo "the signed release APK downloaded: $(stat -c %s /tmp/signed.apk) bytes"
+  if adb install -r -t /tmp/signed.apk; then
+    echo "ok: the signed APK installed"
+    adb logcat -c >/dev/null 2>&1 || true
+    adb shell am start -n "$REL/.MainActivity" >/dev/null 2>&1
+    sleep 7
+    adb exec-out screencap -p > "$OUT/$API-00-signed-launch.png"
+    if adb shell pidof "$REL" >/dev/null 2>&1; then
+      echo "ok: the signed APK is running"
+    else
+      echo "FAIL: the signed APK did not stay running"
+      fail=1
+    fi
+    adb shell am force-stop "$REL" >/dev/null 2>&1 || true
+    adb uninstall "$REL" >/dev/null 2>&1 || true
+  else
+    echo "FAIL: the signed APK did not install"
+    fail=1
   fi
+else
+  echo "note: no signed APK was published yet, so only the debug build is tested"
 fi
-if [ -z "$APK" ]; then
-  APK=release/app-debug.apk
-  echo "using the debug APK"
-fi
-adb install -r -t "$APK" || { echo "FAIL: the app did not install"; exit 1; }
 
-adb shell pm grant "$PKG" android.permission.READ_EXTERNAL_STORAGE >/dev/null 2>&1 || true
-adb shell pm grant "$PKG" android.permission.WRITE_EXTERNAL_STORAGE >/dev/null 2>&1 || true
-adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
+# 2) the debug build, for the scripted checks
+adb install -r -t release/app-debug.apk || { echo "FAIL: the debug build did not install"; exit 1; }
+adb shell pm grant "$DBG" android.permission.READ_EXTERNAL_STORAGE >/dev/null 2>&1 || true
+adb shell pm grant "$DBG" android.permission.WRITE_EXTERNAL_STORAGE >/dev/null 2>&1 || true
 
-# Notification access, the way the system grants it.
 adb shell cmd notification allow_listener "$COMP" >/dev/null 2>&1 || true
 sleep 2
 ENABLED=$(adb shell settings get secure enabled_notification_listeners | tr -d '\r')
@@ -41,7 +56,7 @@ case "$ENABLED" in
   *)
     echo "notification access: granting through settings"
     adb shell settings put secure enabled_notification_listeners "$COMP" >/dev/null 2>&1 || true
-    adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+    adb shell am force-stop "$DBG" >/dev/null 2>&1 || true
     sleep 1
     ;;
 esac
@@ -55,7 +70,7 @@ adb push tools/samples/status-3.mp4 /sdcard/WhatsApp/Media/.Statuses/seen-3.mp4 
 adb logcat -c >/dev/null 2>&1 || true
 
 # Let the debug build accept the shell's notifications, then post real ones.
-adb shell am start -a android.intent.action.VIEW -d "soulseen://debug/enable?pkg=com.android.shell" -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
+adb shell am start -a android.intent.action.VIEW -d "soulseen://debug/enable?pkg=com.android.shell" -n "$DBG/.MainActivity" >/dev/null 2>&1 || true
 sleep 4
 adb shell cmd notification post --tag seen1 -t "أحمد" "السلام عليكم، وصلت البيت؟" >/dev/null 2>&1 || echo "warn: notification 1 not posted"
 sleep 2
@@ -64,30 +79,28 @@ sleep 2
 adb shell cmd notification post --tag seen3 -t "محمد فتحي" "الملف وصل، شكراً يا صاحبي" >/dev/null 2>&1 || echo "warn: notification 3 not posted"
 sleep 3
 
-adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1
+adb shell am start -n "$DBG/.MainActivity" >/dev/null 2>&1
 sleep 6
 adb exec-out screencap -p > "$OUT/$API-01-messages.png"
 
-adb shell am start -a android.intent.action.VIEW -d "soulseen://tab/statuses" -n "$PKG/.MainActivity" >/dev/null 2>&1
+adb shell am start -a android.intent.action.VIEW -d "soulseen://tab/statuses" -n "$DBG/.MainActivity" >/dev/null 2>&1
 sleep 5
 adb exec-out screencap -p > "$OUT/$API-02-statuses.png"
 
-adb shell am start -a android.intent.action.VIEW -d "soulseen://view?i=0" -n "$PKG/.MainActivity" >/dev/null 2>&1
+adb shell am start -a android.intent.action.VIEW -d "soulseen://view?i=0" -n "$DBG/.MainActivity" >/dev/null 2>&1
 sleep 5
 adb exec-out screencap -p > "$OUT/$API-03-viewer.png"
 
-adb shell am start -a android.intent.action.VIEW -d "soulseen://chat?id=1" -n "$PKG/.MainActivity" >/dev/null 2>&1
+adb shell am start -a android.intent.action.VIEW -d "soulseen://chat?id=1" -n "$DBG/.MainActivity" >/dev/null 2>&1
 sleep 4
 adb exec-out screencap -p > "$OUT/$API-04-chat.png"
 
-adb shell am start -a android.intent.action.VIEW -d "soulseen://tab/settings" -n "$PKG/.MainActivity" >/dev/null 2>&1
+adb shell am start -a android.intent.action.VIEW -d "soulseen://tab/settings" -n "$DBG/.MainActivity" >/dev/null 2>&1
 sleep 4
 adb exec-out screencap -p > "$OUT/$API-05-settings.png"
 
 adb logcat -d > "$OUT/logcat.txt" 2>/dev/null || true
-adb shell dumpsys activity activities > "$OUT/activities.txt" 2>/dev/null || true
 
-fail=0
 check() {
   if grep -q "$1" "$OUT/logcat.txt"; then
     echo "ok: $2"
@@ -99,14 +112,19 @@ check() {
 check "SEEN main start" "the app started"
 check "SEEN listener connected" "the notification listener connected"
 check "SEEN captured pkg=com.android.shell" "a real notification was captured and stored"
-check "SEEN statuses=3" "the three status files were found"
+
+if [ "$API" = "29" ]; then
+  check "SEEN statuses=3" "the three status files were found"
+else
+  echo "note: statuses are only required on API 29, where legacy storage exists"
+fi
 
 if grep -q "FATAL EXCEPTION" "$OUT/logcat.txt"; then
   echo "FAIL: the app crashed"
-  grep -A25 "FATAL EXCEPTION" "$OUT/logcat.txt" | head -40
+  grep -A20 "FATAL EXCEPTION" "$OUT/logcat.txt" | head -30
   fail=1
 fi
-if ! adb shell pidof "$PKG" >/dev/null 2>&1; then
+if ! adb shell pidof "$DBG" >/dev/null 2>&1; then
   echo "FAIL: the app is not running"
   fail=1
 fi
