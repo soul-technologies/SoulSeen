@@ -191,7 +191,8 @@ class MainActivity : Activity() {
         when (data.host) {
             "tab" -> when ((data.path ?: "").trimStart('/')) {
                 "statuses" -> show(1)
-                "settings" -> show(2)
+                "facebook" -> show(2)
+                "settings" -> show(3)
                 else -> show(0)
             }
             "chat" -> {
