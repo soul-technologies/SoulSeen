@@ -1,0 +1,238 @@
+package com.soultechnologies.soulseen
+
+import android.app.AlertDialog
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.Switch
+import android.widget.TextView
+import android.widget.Toast
+
+/** The settings tab: permissions, which apps are collected, storage, battery, data, about. */
+class SettingsTab(private val a: MainActivity) {
+
+    private lateinit var root: LinearLayout
+    private lateinit var permLine: TextView
+    private lateinit var lastLine: TextView
+    private lateinit var storageLine: TextView
+    private lateinit var dataLine: TextView
+
+    fun view(): View {
+        val scroll = ScrollView(a)
+        scroll.setBackgroundColor(Ui.BG)
+        root = LinearLayout(a)
+        root.orientation = LinearLayout.VERTICAL
+        root.setPadding(Ui.dp(a, 12), Ui.dp(a, 4), Ui.dp(a, 12), Ui.dp(a, 24))
+        scroll.addView(root, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        build()
+        return scroll
+    }
+
+    fun refresh() {
+        if (!::root.isInitialized) return
+        root.removeAllViews()
+        build()
+    }
+
+    private fun section(title: String): LinearLayout {
+        val card = Ui.card(a)
+        card.addView(Ui.text(a, title, 14f, Ui.ACCENT, true))
+        val wrap = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        wrap.bottomMargin = Ui.dp(a, 10)
+        root.addView(card, wrap)
+        return card
+    }
+
+    private fun body(card: LinearLayout, text: String): TextView {
+        val t = Ui.text(a, text, 12f, Ui.MUT)
+        val lp = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        lp.topMargin = Ui.dp(a, 6)
+        card.addView(t, lp)
+        return t
+    }
+
+    private fun build() {
+        // Permission
+        val perm = section(a.getString(R.string.settings_perm_title))
+        permLine = body(perm, "")
+        lastLine = body(perm, "")
+        val open = Ui.button(a, a.getString(R.string.settings_perm_button), true)
+        open.setOnClickListener { a.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+        val openLp = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        openLp.topMargin = Ui.dp(a, 10)
+        perm.addView(open, openLp)
+
+        // Own notification
+        val notif = section(a.getString(R.string.settings_notif_title))
+        body(notif, a.getString(R.string.settings_notif_body))
+        val toggle = Switch(a)
+        toggle.text = a.getString(R.string.settings_notif_title)
+        toggle.setTextColor(Ui.TEXT)
+        toggle.isChecked = Prefs.ownNotification
+        val toggleLp = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        toggleLp.topMargin = Ui.dp(a, 8)
+        toggle.setOnCheckedChangeListener { _, checked ->
+            Prefs.ownNotification = checked
+            if (checked) Notifier.update(a) else Notifier.cancel(a)
+        }
+        notif.addView(toggle, toggleLp)
+
+        // Apps
+        val apps = section(a.getString(R.string.settings_apps_title))
+        body(apps, a.getString(R.string.settings_apps_body))
+        val packages = ArrayList<String>()
+        packages.addAll(Prefs.DEFAULT_ON)
+        for (pkg in Prefs.known()) if (!packages.contains(pkg)) packages.add(pkg)
+        for (pkg in packages) {
+            apps.addView(appRow(pkg))
+        }
+
+        // Statuses storage
+        val storage = section(a.getString(R.string.settings_storage_title))
+        storageLine = body(storage, "")
+        val pick = Ui.button(a, a.getString(R.string.settings_pick))
+        pick.setOnClickListener {
+            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+            try {
+                a.startActivityForResult(intent, 101)
+            } catch (t: Throwable) {
+                Toast.makeText(a, a.getString(R.string.statuses_pick_failed), Toast.LENGTH_SHORT).show()
+            }
+        }
+        val pickLp = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        pickLp.topMargin = Ui.dp(a, 10)
+        storage.addView(pick, pickLp)
+        if (Build.VERSION.SDK_INT >= 30) {
+            val all = Ui.button(a, a.getString(R.string.statuses_allfiles))
+            all.setOnClickListener {
+                try {
+                    val intent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION)
+                    intent.data = Uri.parse("package:" + a.packageName)
+                    a.startActivity(intent)
+                } catch (t: Throwable) {
+                    try {
+                        a.startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+                    } catch (t2: Throwable) {
+                        Toast.makeText(a, a.getString(R.string.statuses_pick_failed), Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+            val allLp = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            allLp.topMargin = Ui.dp(a, 8)
+            storage.addView(all, allLp)
+        }
+
+        // Battery
+        val battery = section(a.getString(R.string.settings_battery_title))
+        body(battery, a.getString(R.string.settings_battery_body))
+        val buttons = LinearLayout(a)
+        buttons.orientation = LinearLayout.HORIZONTAL
+        buttons.gravity = Gravity.CENTER_VERTICAL
+        val appInfo = Ui.button(a, a.getString(R.string.settings_appinfo))
+        appInfo.setOnClickListener {
+            try {
+                a.startActivity(
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + a.packageName))
+                )
+            } catch (t: Throwable) {
+                Toast.makeText(a, a.getString(R.string.open_failed), Toast.LENGTH_SHORT).show()
+            }
+        }
+        buttons.addView(appInfo)
+        val batteryButton = Ui.button(a, a.getString(R.string.settings_battery_button))
+        batteryButton.setOnClickListener {
+            try {
+                a.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+            } catch (t: Throwable) {
+                Toast.makeText(a, a.getString(R.string.open_failed), Toast.LENGTH_SHORT).show()
+            }
+        }
+        val batteryLp = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        batteryLp.marginStart = Ui.dp(a, 8)
+        buttons.addView(batteryButton, batteryLp)
+        val buttonsLp = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        buttonsLp.topMargin = Ui.dp(a, 10)
+        battery.addView(buttons, buttonsLp)
+
+        // Data
+        val data = section(a.getString(R.string.settings_data_title))
+        dataLine = body(data, "")
+        val wipe = Ui.button(a, a.getString(R.string.settings_delete_all))
+        wipe.setOnClickListener {
+            AlertDialog.Builder(a)
+                .setTitle(a.getString(R.string.settings_delete_all))
+                .setMessage(a.getString(R.string.settings_delete_all_q))
+                .setNegativeButton(a.getString(R.string.cancel), null)
+                .setPositiveButton(a.getString(R.string.delete)) { _, _ ->
+                    Db.get(a).deleteAll()
+                    Toast.makeText(a, a.getString(R.string.settings_deleted), Toast.LENGTH_SHORT).show()
+                    refresh()
+                }
+                .show()
+        }
+        val wipeLp = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        wipeLp.topMargin = Ui.dp(a, 10)
+        data.addView(wipe, wipeLp)
+
+        // About
+        val about = section(a.getString(R.string.settings_about_title))
+        body(about, a.getString(R.string.settings_about_body))
+        val credit = Ui.text(a, a.getString(R.string.settings_credit), 12f, Ui.TEXT, true)
+        val creditLp = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        creditLp.topMargin = Ui.dp(a, 10)
+        about.addView(credit, creditLp)
+        val version = Ui.text(a, a.getString(R.string.version, BuildConfig.VERSION_NAME), 12f, Ui.MUT)
+        val versionLp = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        versionLp.topMargin = Ui.dp(a, 4)
+        about.addView(version, versionLp)
+
+        updateLines()
+    }
+
+    private fun appRow(pkg: String): View {
+        val row = LinearLayout(a)
+        row.orientation = LinearLayout.HORIZONTAL
+        row.gravity = Gravity.CENTER_VERTICAL
+        row.setPadding(0, Ui.dp(a, 8), 0, Ui.dp(a, 8))
+        row.addView(Ui.appIcon(a, pkg), Ui.lp(Ui.dp(a, 32), Ui.dp(a, 32)))
+        val column = LinearLayout(a)
+        column.orientation = LinearLayout.VERTICAL
+        column.addView(Ui.text(a, Ui.appLabel(a, pkg), 13f, Ui.TEXT, true))
+        column.addView(Ui.text(a, pkg, 10f, Ui.MUT))
+        val columnLp = Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        columnLp.marginStart = Ui.dp(a, 10)
+        row.addView(column, columnLp)
+        val sw = Switch(a)
+        sw.isChecked = Prefs.capture(pkg)
+        sw.setOnCheckedChangeListener { _, checked -> Prefs.setCapture(pkg, checked) }
+        row.addView(sw)
+        return row
+    }
+
+    private fun updateLines() {
+        val enabled = Keep.listenerEnabled(a)
+        permLine.text = a.getString(if (enabled) R.string.settings_perm_on else R.string.settings_perm_off)
+        permLine.setTextColor(if (enabled) Ui.ACCENT else Ui.DANGER)
+        val last = Prefs.lastCapture
+        lastLine.text = if (last > 0L) {
+            a.getString(R.string.settings_last, Ui.whenText(a, last))
+        } else {
+            a.getString(R.string.settings_last_none)
+        }
+        val scan = Statuses.scan(a)
+        storageLine.text = when (scan.source) {
+            "auto" -> a.getString(R.string.settings_storage_auto) + " \u2022 " + scan.items.size
+            "saf" -> a.getString(R.string.settings_storage_saf) + " \u2022 " + scan.items.size
+            else -> a.getString(R.string.settings_storage_none)
+        }
+        val stats = Db.get(a).stats()
+        dataLine.text = a.getString(R.string.settings_data_body, stats.first, stats.second)
+    }
+}

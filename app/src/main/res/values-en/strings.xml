@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SoulSeen</string>
+    <string name="tagline">Messages and statuses without opening WhatsApp</string>
+
+    <string name="tab_messages">Messages</string>
+    <string name="tab_statuses">Statuses</string>
+    <string name="tab_settings">Settings</string>
+
+    <string name="search_hint">Search messages</string>
+    <string name="search_none">Nothing matches that search</string>
+    <string name="no_messages_title">No messages yet</string>
+    <string name="no_messages_body">When a message arrives on the phone it shows up here, without opening WhatsApp or Messenger.</string>
+
+    <string name="perm_title">Notification access is needed</string>
+    <string name="perm_body">This permission lets the app read the notifications that arrive on the phone. Without it nothing is collected.</string>
+    <string name="perm_button">Open the permission settings</string>
+
+    <string name="conv_delete">Delete conversation</string>
+    <string name="conv_delete_q">This deletes “%1$s” and all its messages from here. WhatsApp itself is untouched.</string>
+    <string name="cancel">Cancel</string>
+    <string name="delete">Delete</string>
+
+    <string name="chat_open_source">Open in the original app</string>
+    <string name="no_source_app">The original app is not installed</string>
+    <string name="chat_empty">No messages in this conversation</string>
+
+    <string name="messages_count">%1$d messages</string>
+    <string name="today">Today</string>
+    <string name="yesterday">Yesterday</string>
+
+    <string name="statuses_title">WhatsApp statuses</string>
+    <string name="statuses_sub">%1$d on the phone</string>
+    <string name="statuses_note_title">What actually happens</string>
+    <string name="statuses_note_body">Statuses are read from the WhatsApp files on the phone. Watching them here does not mark them seen in WhatsApp, because WhatsApp is never told we opened the file. WhatsApp itself is never touched.</string>
+    <string name="statuses_names_title">Names</string>
+    <string name="statuses_names_body">Status files are stored with random names, not their owners\' names, so the app lists them by date. The name is not in the file.</string>
+    <string name="statuses_fb_title">Facebook stories</string>
+    <string name="statuses_fb_body">Facebook stories are not saved on the phone, so this app does not show them and will not pretend it can. Only what is stored on the device appears here.</string>
+    <string name="statuses_refresh">Refresh</string>
+    <string name="statuses_pick">Choose the statuses folder</string>
+    <string name="statuses_pick_done">Done. Folder read.</string>
+    <string name="statuses_pick_failed">Could not read that folder</string>
+    <string name="statuses_empty_title">No statuses showing</string>
+    <string name="statuses_empty_body">If WhatsApp has statuses and they are not here, pick the folder yourself: it is WhatsApp/Media/.Statuses inside the phone.</string>
+    <string name="statuses_allfiles">Allow all-files access</string>
+    <string name="statuses_allfiles_body">So the app can reach the statuses folder on Android 11 and newer.</string>
+    <string name="status_play">Play</string>
+    <string name="status_save">Save</string>
+    <string name="status_share">Share</string>
+    <string name="status_saved">Saved to the gallery</string>
+    <string name="status_save_failed">Saving failed</string>
+    <string name="status_share_failed">Sharing failed</string>
+    <string name="status_video">Video</string>
+    <string name="status_image">Photo</string>
+    <string name="status_unknown">Status</string>
+
+    <string name="settings_perm_title">Notification access</string>
+    <string name="settings_perm_on">On — messages are being collected</string>
+    <string name="settings_perm_off">Off — nothing is being collected</string>
+    <string name="settings_perm_button">Open the permission settings</string>
+    <string name="settings_last">Last message collected: %1$s</string>
+    <string name="settings_last_none">Nothing collected yet</string>
+
+    <string name="settings_notif_title">The app\'s own notification</string>
+    <string name="settings_notif_body">A small notification saying the app is running. Turn it off here.</string>
+
+    <string name="settings_apps_title">Apps being collected</string>
+    <string name="settings_apps_body">Turn off any app whose messages you do not want here.</string>
+
+    <string name="settings_storage_title">Statuses</string>
+    <string name="settings_storage_auto">Reading WhatsApp\'s folder on the phone</string>
+    <string name="settings_storage_saf">Reading the folder you chose</string>
+    <string name="settings_storage_none">Cannot reach the statuses folder</string>
+    <string name="settings_pick">Choose the statuses folder</string>
+
+    <string name="settings_battery_title">So it is not killed in the background</string>
+    <string name="settings_battery_body">MIUI can stop the notification service when the screen locks. In Settings: Apps → SoulSeen → Battery saver → No restrictions, and turn on Autostart.</string>
+    <string name="settings_battery_button">Battery settings</string>
+    <string name="settings_appinfo">App settings</string>
+
+    <string name="settings_data_title">Data</string>
+    <string name="settings_data_body">%1$d messages in %2$d conversations. Everything is on the phone; nothing leaves it.</string>
+    <string name="settings_delete_all">Delete all messages</string>
+    <string name="settings_delete_all_q">This deletes every message and conversation from the app. WhatsApp and Messenger are untouched.</string>
+    <string name="settings_deleted">Deleted</string>
+
+    <string name="settings_about_title">About</string>
+    <string name="settings_about_body">SoulSeen reads your messages and keeps WhatsApp statuses on the phone. No internet, no sending, no tracking.</string>
+    <string name="settings_credit">AHMED ADEL — Soul Technologies</string>
+    <string name="version">Version %1$s</string>
+
+    <string name="notif_channel">App status</string>
+    <string name="notif_title">SoulSeen is running</string>
+    <string name="notif_text">Reading notifications on the phone</string>
+    <string name="notif_text_last">Last message: %1$s</string>
+    <string name="notif_perm_missing">Notification access is off</string>
+
+    <string name="app_unknown">App</string>
+    <string name="open_failed">Could not open the app</string>
+    <string name="unknown_sender">No name</string>
+</resources>

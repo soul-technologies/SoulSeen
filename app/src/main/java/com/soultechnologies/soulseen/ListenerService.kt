@@ -1,0 +1,91 @@
+package com.soultechnologies.soulseen
+
+import android.app.Notification
+import android.os.Bundle
+import android.service.notification.NotificationListenerService
+import android.service.notification.StatusBarNotification
+import android.util.Log
+import java.util.concurrent.Executors
+
+/**
+ * Reads the notifications that arrive on the phone and keeps the ones the user
+ * allowed. The original apps are never opened and never touched.
+ */
+class ListenerService : NotificationListenerService() {
+
+    override fun onListenerConnected() {
+        connected = true
+        Log.i(App.TAG, "SEEN listener connected")
+        Notifier.update(this)
+    }
+
+    override fun onListenerDisconnected() {
+        connected = false
+        Log.i(App.TAG, "SEEN listener disconnected")
+        Notifier.update(this)
+    }
+
+    override fun onNotificationPosted(sbn: StatusBarNotification?) {
+        try {
+            handle(sbn)
+        } catch (t: Throwable) {
+            Log.w(App.TAG, "SEEN capture error", t)
+        }
+    }
+
+    private fun handle(sbn: StatusBarNotification?) {
+        if (sbn == null) return
+        val pkg = sbn.packageName ?: return
+        if (pkg == packageName) return
+        val n = sbn.notification ?: return
+        val flags = n.flags
+        if (flags and Notification.FLAG_ONGOING_EVENT != 0) return
+        if (flags and Notification.FLAG_GROUP_SUMMARY != 0) return
+        if (flags and Notification.FLAG_FOREGROUND_SERVICE != 0) return
+        if (!Prefs.capture(pkg)) return
+
+        val extras = n.extras ?: return
+        val parsed = NotifParser.parse(flatten(extras), sbn.postTime)
+        if (parsed.isEmpty()) return
+        Prefs.noteKnown(pkg)
+
+        val app = applicationContext
+        worker.execute {
+            try {
+                var added = 0
+                val db = Db.get(app)
+                for (p in parsed) {
+                    if (db.add(pkg, NotifParser.convKey(p), NotifParser.convTitleOf(p), p.isGroup, p)) added++
+                }
+                if (added > 0) {
+                    Log.i(App.TAG, "SEEN captured pkg=" + pkg + " n=" + added)
+                    Prefs.lastCapture = System.currentTimeMillis()
+                    Notifier.update(app)
+                }
+            } catch (t: Throwable) {
+                Log.w(App.TAG, "SEEN store failed", t)
+            }
+        }
+    }
+
+    companion object {
+        @Volatile
+        var connected = false
+
+        private val worker = Executors.newSingleThreadExecutor()
+
+        /** Bundles inside bundles inside lists, flattened into plain maps. */
+        fun flatten(b: Bundle): Map<String, Any?> {
+            val out = HashMap<String, Any?>()
+            for (key in b.keySet()) {
+                val v = b.get(key)
+                out[key] = when (v) {
+                    is Bundle -> flatten(v)
+                    is ArrayList<*> -> v.map { if (it is Bundle) flatten(it) else it }
+                    else -> v
+                }
+            }
+            return out
+        }
+    }
+}

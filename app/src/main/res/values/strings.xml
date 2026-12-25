@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SoulSeen</string>
+    <string name="tagline">رسايل وحالات، من غير ما تفتح واتساب</string>
+
+    <string name="tab_messages">الرسايل</string>
+    <string name="tab_statuses">الحالات</string>
+    <string name="tab_settings">الإعدادات</string>
+
+    <string name="search_hint">ابحث في الرسايل</string>
+    <string name="search_none">مفيش نتيجة للبحث ده</string>
+    <string name="no_messages_title">لسه مفيش رسايل</string>
+    <string name="no_messages_body">لما رسالة توصل على الموبايل هتظهر هنا، من غير ما تفتح واتساب ولا ماسنجر.</string>
+
+    <string name="perm_title">محتاج إذن قراءة الإشعارات</string>
+    <string name="perm_body">الإذن ده بيخلي التطبيق يقرا الإشعارات اللي بتوصل على الموبايل. من غيره مفيش رسالة هتتجمع.</string>
+    <string name="perm_button">افتح إعدادات الإذن</string>
+
+    <string name="conv_delete">حذف المحادثة</string>
+    <string name="conv_delete_q">هتحذف «%1$s» وكل رسايلها من هنا. واتساب نفسه مش هيتأثر.</string>
+    <string name="cancel">إلغاء</string>
+    <string name="delete">حذف</string>
+
+    <string name="chat_open_source">افتح في التطبيق الأصلي</string>
+    <string name="no_source_app">التطبيق الأصلي مش متسطّب على الموبايل</string>
+    <string name="chat_empty">مفيش رسايل في المحادثة دي</string>
+
+    <string name="messages_count">%1$d رسالة</string>
+    <string name="today">النهاردة</string>
+    <string name="yesterday">امبارح</string>
+
+    <string name="statuses_title">حالات واتساب</string>
+    <string name="statuses_sub">%1$d حالة على الموبايل</string>
+    <string name="statuses_note_title">إيه اللي بيحصل بالظبط</string>
+    <string name="statuses_note_body">الحالات بتتقرا من ملفات واتساب اللي على الموبايل. المشاهدة هنا مش بتعلّم واتساب إنك شفتها، لأنه مش بيعرف إننا فتحنا الملف. واتساب نفسه مش بيتلمس.</string>
+    <string name="statuses_names_title">الأسماء</string>
+    <string name="statuses_names_body">ملفات الحالات بتتخزن بأسماء عشوائية مش بأسماء أصحابها، فالتطبيق بيعرضها بالتاريخ. الاسم مش موجود في الملف نفسه.</string>
+    <string name="statuses_fb_title">ستوريز فيسبوك</string>
+    <string name="statuses_fb_body">ستوريز فيسبوك مش بتتحفظ على الموبايل، فالتطبيق مش بيعرضها ومش بيدّعي إنه يقدر. اللي بيتحفظ على الجهاز بس هو اللي بيظهر هنا.</string>
+    <string name="statuses_refresh">تحديث</string>
+    <string name="statuses_pick">اختار فولدر الحالات</string>
+    <string name="statuses_pick_done">تم. الفولدر اتقرا.</string>
+    <string name="statuses_pick_failed">مش قادر أقرا الفولدر ده</string>
+    <string name="statuses_empty_title">مفيش حالات ظاهرة</string>
+    <string name="statuses_empty_body">لو واتساب عليه حالات ومش ظاهرة هنا، اختار فولدر الحالات بإيدك: في واتساب جوه الموبايل تحت WhatsApp/Media/.Statuses.</string>
+    <string name="statuses_allfiles">اسمح بقراءة كل الملفات</string>
+    <string name="statuses_allfiles_body">عشان التطبيق يوصل لفولدر الحالات على أندرويد 11 وأحدث.</string>
+    <string name="status_play">تشغيل</string>
+    <string name="status_save">حفظ</string>
+    <string name="status_share">مشاركة</string>
+    <string name="status_saved">اتحفظت في الاستوديو</string>
+    <string name="status_save_failed">الحفظ فشل</string>
+    <string name="status_share_failed">المشاركة فشلت</string>
+    <string name="status_video">فيديو</string>
+    <string name="status_image">صورة</string>
+    <string name="status_unknown">حالة</string>
+
+    <string name="settings_perm_title">إذن الإشعارات</string>
+    <string name="settings_perm_on">مفعّل — الرسايل بتتجمع</string>
+    <string name="settings_perm_off">مش مفعّل — مفيش رسايل بتتجمع</string>
+    <string name="settings_perm_button">افتح إعدادات الإذن</string>
+    <string name="settings_last">آخر رسالة اتجمعت: %1$s</string>
+    <string name="settings_last_none">لسه مفيش رسالة اتجمعت</string>
+
+    <string name="settings_notif_title">إشعار التطبيق</string>
+    <string name="settings_notif_body">إشعار صغير بيقول إن التطبيق شغّال. تقدر تقفله من هنا.</string>
+
+    <string name="settings_apps_title">التطبيقات اللي بتتجمع</string>
+    <string name="settings_apps_body">قفل أي تطبيق مش عايز رسايله تظهر هنا.</string>
+
+    <string name="settings_storage_title">الحالات</string>
+    <string name="settings_storage_auto">بيقرا من فولدر واتساب على الموبايل</string>
+    <string name="settings_storage_saf">بيقرا من الفولدر اللي اخترته</string>
+    <string name="settings_storage_none">مش قادر يوصل لفولدر الحالات</string>
+    <string name="settings_pick">اختار فولدر الحالات</string>
+
+    <string name="settings_battery_title">عشان مايتقفلش في الخلفية</string>
+    <string name="settings_battery_body">شاومي (MIUI) ممكن تقفل خدمة الإشعارات لما الشاشة تقفل. من الإعدادات: التطبيقات ← SoulSeen ← التوفير في الطاقة ← بلا قيود، وشغّل التشغيل التلقائي.</string>
+    <string name="settings_battery_button">إعدادات البطارية</string>
+    <string name="settings_appinfo">إعدادات التطبيق</string>
+
+    <string name="settings_data_title">البيانات</string>
+    <string name="settings_data_body">%1$d رسالة في %2$d محادثة. كل حاجة على الموبايل، مفيش حاجة بتطلع منه.</string>
+    <string name="settings_delete_all">حذف كل الرسايل</string>
+    <string name="settings_delete_all_q">هتحذف كل الرسايل والمحادثات من التطبيق. واتساب وماسنجر مش هيتأثروا.</string>
+    <string name="settings_deleted">اتحذف</string>
+
+    <string name="settings_about_title">عن التطبيق</string>
+    <string name="settings_about_body">SoulSeen بيفتح رسايلك ويحفظ حالات واتساب على الموبايل. مفيش إنترنت، مفيش إرسال، مفيش تتبّع.</string>
+    <string name="settings_credit">AHMED ADEL — Soul Technologies</string>
+    <string name="version">الإصدار %1$s</string>
+
+    <string name="notif_channel">حالة التطبيق</string>
+    <string name="notif_title">SoulSeen شغّال</string>
+    <string name="notif_text">بيقرا الإشعارات على الموبايل</string>
+    <string name="notif_text_last">آخر رسالة: %1$s</string>
+    <string name="notif_perm_missing">إذن الإشعارات مش مفعّل</string>
+
+    <string name="app_unknown">تطبيق</string>
+    <string name="open_failed">مش قادر أفتح التطبيق</string>
+    <string name="unknown_sender">بدون اسم</string>
+</resources>

@@ -1,0 +1,164 @@
+package com.soultechnologies.soulseen
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.Context
+import android.content.Intent
+import android.os.Bundle
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.BaseAdapter
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ListView
+import android.widget.TextView
+import android.widget.Toast
+
+/** One conversation, read here without opening the original app. */
+class ChatActivity : Activity() {
+
+    private var convId = 0L
+    private var conv: Conversation? = null
+    private lateinit var list: ListView
+    private lateinit var empty: TextView
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        convId = intent.getLongExtra("id", 0L)
+        conv = Db.get(this).conversation(convId)
+        window.statusBarColor = Ui.BG
+        window.navigationBarColor = Ui.BG
+
+        val root = LinearLayout(this)
+        root.orientation = LinearLayout.VERTICAL
+        root.setBackgroundColor(Ui.BG)
+        root.addView(header())
+
+        val stack = FrameLayout(this)
+        list = ListView(this)
+        list.divider = android.graphics.drawable.ColorDrawable(0x00000000)
+        list.dividerHeight = Ui.dp(this, 2)
+        list.setPadding(Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 12))
+        list.clipToPadding = false
+        stack.addView(
+            list,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        )
+        empty = Ui.text(this, getString(R.string.chat_empty), 13f, Ui.MUT)
+        empty.gravity = Gravity.CENTER
+        stack.addView(
+            empty,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER
+            )
+        )
+        root.addView(stack, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        setContentView(root)
+        load()
+    }
+
+    private fun header(): View {
+        val row = LinearLayout(this)
+        row.orientation = LinearLayout.HORIZONTAL
+        row.gravity = Gravity.CENTER_VERTICAL
+        row.setPadding(Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 12), Ui.dp(this, 10))
+
+        val back = Ui.icon(this, R.drawable.ic_back, Ui.TEXT)
+        back.isClickable = true
+        back.setOnClickListener { finish() }
+        row.addView(back, Ui.lp(Ui.dp(this, 26), Ui.dp(this, 26)))
+
+        val column = LinearLayout(this)
+        column.orientation = LinearLayout.VERTICAL
+        val title = Ui.text(this, conv?.title ?: getString(R.string.app_name), 16f, Ui.TEXT, true)
+        title.maxLines = 1
+        column.addView(title)
+        val sub = Ui.text(this, Ui.appLabel(this, conv?.pkg ?: ""), 11f, Ui.MUT)
+        column.addView(sub)
+        val columnLp = Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        columnLp.marginStart = Ui.dp(this, 10)
+        row.addView(column, columnLp)
+
+        val open = Ui.button(this, getString(R.string.chat_open_source))
+        open.setOnClickListener {
+            val pkg = conv?.pkg
+            if (pkg == null || !Ui.openApp(this, pkg)) {
+                Toast.makeText(this, getString(R.string.no_source_app), Toast.LENGTH_SHORT).show()
+            }
+        }
+        row.addView(open)
+
+        val trash = Ui.icon(this, R.drawable.ic_trash, Ui.DANGER)
+        trash.isClickable = true
+        trash.setOnClickListener { askDelete() }
+        val trashLp = Ui.lp(Ui.dp(this, 24), Ui.dp(this, 24))
+        trashLp.marginStart = Ui.dp(this, 10)
+        row.addView(trash, trashLp)
+        return row
+    }
+
+    private fun askDelete() {
+        val title = conv?.title ?: ""
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.conv_delete))
+            .setMessage(getString(R.string.conv_delete_q, title))
+            .setNegativeButton(getString(R.string.cancel), null)
+            .setPositiveButton(getString(R.string.delete)) { _, _ ->
+                Db.get(this).deleteConversation(convId)
+                finish()
+            }
+            .show()
+    }
+
+    private fun load() {
+        val messages = Db.get(this).messages(convId)
+        list.adapter = BubbleAdapter(messages)
+        empty.visibility = if (messages.isEmpty()) View.VISIBLE else View.GONE
+        if (messages.isNotEmpty()) list.setSelection(messages.size - 1)
+    }
+
+    private inner class BubbleAdapter(private val data: List<Msg>) : BaseAdapter() {
+        override fun getCount(): Int = data.size
+        override fun getItem(position: Int): Any = data[position]
+        override fun getItemId(position: Int): Long = data[position].id
+
+        override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
+            val m = data[position]
+            val wrap = LinearLayout(this@ChatActivity)
+            wrap.orientation = LinearLayout.HORIZONTAL
+            wrap.gravity = Gravity.START
+            wrap.setPadding(Ui.dp(this@ChatActivity, 8), Ui.dp(this@ChatActivity, 3), Ui.dp(this@ChatActivity, 8), Ui.dp(this@ChatActivity, 3))
+
+            val box = LinearLayout(this@ChatActivity)
+            box.orientation = LinearLayout.VERTICAL
+            box.setPadding(Ui.dp(this@ChatActivity, 12), Ui.dp(this@ChatActivity, 9), Ui.dp(this@ChatActivity, 12), Ui.dp(this@ChatActivity, 7))
+            box.background = Ui.round(Ui.CARD2, Ui.dp(this@ChatActivity, 14))
+
+            if (conv?.isGroup == true && m.sender.isNotEmpty()) {
+                box.addView(Ui.text(this@ChatActivity, m.sender, 12f, Ui.ACCENT, true))
+            }
+            val body = Ui.text(this@ChatActivity, m.body, 14f, Ui.TEXT)
+            body.maxWidth = (resources.displayMetrics.widthPixels * 0.74f).toInt()
+            box.addView(body)
+            val time = Ui.text(this@ChatActivity, Ui.whenText(this@ChatActivity, m.ts), 10f, Ui.MUT)
+            time.gravity = Gravity.END
+            box.addView(time)
+
+            wrap.addView(box, Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            return wrap
+        }
+    }
+
+    companion object {
+        fun open(c: Context, convId: Long) {
+            c.startActivity(Intent(c, ChatActivity::class.java).putExtra("id", convId))
+        }
+    }
+}

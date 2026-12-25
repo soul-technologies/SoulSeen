@@ -1,0 +1,262 @@
+package com.soultechnologies.soulseen
+
+import android.content.Intent
+import android.graphics.Color
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.Settings
+import android.text.TextUtils
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.BaseAdapter
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ListView
+import android.widget.TextView
+import android.widget.Toast
+
+/** The statuses tab: what WhatsApp already saved on this phone. */
+class StatusesTab(private val a: MainActivity) {
+
+    private lateinit var list: ListView
+    private lateinit var empty: LinearLayout
+    private lateinit var subtitle: TextView
+    private lateinit var sourceLine: TextView
+    private var items: List<StatusItem> = emptyList()
+    private var source = "none"
+
+    fun view(): View {
+        val root = LinearLayout(a)
+        root.orientation = LinearLayout.VERTICAL
+        root.setPadding(Ui.dp(a, 12), Ui.dp(a, 2), Ui.dp(a, 12), 0)
+
+        val head = LinearLayout(a)
+        head.orientation = LinearLayout.HORIZONTAL
+        head.gravity = Gravity.CENTER_VERTICAL
+        head.setPadding(Ui.dp(a, 4), Ui.dp(a, 4), Ui.dp(a, 4), Ui.dp(a, 6))
+        val titles = LinearLayout(a)
+        titles.orientation = LinearLayout.VERTICAL
+        titles.addView(Ui.text(a, a.getString(R.string.statuses_title), 17f, Ui.TEXT, true))
+        subtitle = Ui.text(a, "", 12f, Ui.MUT)
+        val subtitleLp = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        subtitleLp.topMargin = Ui.dp(a, 3)
+        titles.addView(subtitle, subtitleLp)
+        head.addView(titles, Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+
+        val refresh = Ui.button(a, a.getString(R.string.statuses_refresh))
+        refresh.setOnClickListener { scan() }
+        head.addView(refresh)
+        root.addView(head)
+
+        val note = Ui.card(a)
+        note.addView(Ui.text(a, a.getString(R.string.statuses_note_title), 13f, Ui.ACCENT, true))
+        val noteBody = Ui.text(a, a.getString(R.string.statuses_note_body), 12f, Ui.MUT)
+        val noteLp = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        noteLp.topMargin = Ui.dp(a, 5)
+        note.addView(noteBody, noteLp)
+        val namesTitle = Ui.text(a, a.getString(R.string.statuses_names_title), 13f, Ui.ACCENT, true)
+        val namesTitleLp = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        namesTitleLp.topMargin = Ui.dp(a, 12)
+        note.addView(namesTitle, namesTitleLp)
+        val namesBody = Ui.text(a, a.getString(R.string.statuses_names_body), 12f, Ui.MUT)
+        val namesBodyLp = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        namesBodyLp.topMargin = Ui.dp(a, 5)
+        note.addView(namesBody, namesBodyLp)
+        val fbTitle = Ui.text(a, a.getString(R.string.statuses_fb_title), 13f, 0xFFFFC46B.toInt(), true)
+        val fbTitleLp = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        fbTitleLp.topMargin = Ui.dp(a, 12)
+        note.addView(fbTitle, fbTitleLp)
+        val fbBody = Ui.text(a, a.getString(R.string.statuses_fb_body), 12f, Ui.MUT)
+        val fbBodyLp = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        fbBodyLp.topMargin = Ui.dp(a, 5)
+        note.addView(fbBody, fbBodyLp)
+        val noteWrap = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        noteWrap.bottomMargin = Ui.dp(a, 8)
+        root.addView(note, noteWrap)
+
+        val buttons = LinearLayout(a)
+        buttons.orientation = LinearLayout.HORIZONTAL
+        buttons.gravity = Gravity.CENTER_VERTICAL
+        val pick = Ui.button(a, a.getString(R.string.statuses_pick))
+        pick.setOnClickListener { pickFolder() }
+        buttons.addView(pick)
+        if (Build.VERSION.SDK_INT >= 30 && !Environment.isExternalStorageManager()) {
+            val all = Ui.button(a, a.getString(R.string.statuses_allfiles))
+            val allLp = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            allLp.marginStart = Ui.dp(a, 8)
+            all.setOnClickListener { askAllFiles() }
+            buttons.addView(all, allLp)
+        }
+        sourceLine = Ui.text(a, "", 11f, Ui.MUT)
+        sourceLine.maxLines = 1
+        sourceLine.ellipsize = TextUtils.TruncateAt.END
+        val sourceLp = Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        sourceLp.marginStart = Ui.dp(a, 10)
+        buttons.addView(sourceLine, sourceLp)
+        val buttonsWrap = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        buttonsWrap.bottomMargin = Ui.dp(a, 6)
+        root.addView(buttons, buttonsWrap)
+
+        val stack = FrameLayout(a)
+        list = ListView(a)
+        list.divider = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
+        list.dividerHeight = Ui.dp(a, 8)
+        list.clipToPadding = false
+        stack.addView(
+            list,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        )
+        empty = emptyState()
+        stack.addView(
+            empty,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        )
+        root.addView(stack, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        return root
+    }
+
+    private fun emptyState(): LinearLayout {
+        val box = LinearLayout(a)
+        box.orientation = LinearLayout.VERTICAL
+        box.gravity = Gravity.CENTER
+        box.setPadding(Ui.dp(a, 24), Ui.dp(a, 24), Ui.dp(a, 24), Ui.dp(a, 24))
+        box.addView(Ui.text(a, a.getString(R.string.statuses_empty_title), 15f, Ui.TEXT, true))
+        val body = Ui.text(a, a.getString(R.string.statuses_empty_body), 12f, Ui.MUT)
+        body.gravity = Gravity.CENTER
+        val bodyLp = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        bodyLp.topMargin = Ui.dp(a, 8)
+        box.addView(body, bodyLp)
+        return box
+    }
+
+    fun refresh() {
+        if (!::list.isInitialized) return
+        scan()
+    }
+
+    private fun scan() {
+        if (!::list.isInitialized) return
+        val result = Statuses.scan(a)
+        items = result.items
+        source = result.source
+        subtitle.text = a.getString(R.string.statuses_sub, items.size)
+        sourceLine.text = when (source) {
+            "auto" -> a.getString(R.string.settings_storage_auto)
+            "saf" -> a.getString(R.string.settings_storage_saf)
+            else -> a.getString(R.string.settings_storage_none)
+        }
+        list.adapter = StatusAdapter(items)
+        empty.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
+    }
+
+    fun onFolderPicked(resultCode: Int, data: Intent?) {
+        if (resultCode != android.app.Activity.RESULT_OK || data?.data == null) return
+        val uri: Uri = data.data!!
+        try {
+            a.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            Prefs.safTree = uri.toString()
+            Toast.makeText(a, a.getString(R.string.statuses_pick_done), Toast.LENGTH_SHORT).show()
+        } catch (t: Throwable) {
+            Toast.makeText(a, a.getString(R.string.statuses_pick_failed), Toast.LENGTH_SHORT).show()
+        }
+        scan()
+    }
+
+    private fun pickFolder() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        try {
+            a.startActivityForResult(intent, 101)
+        } catch (t: Throwable) {
+            Toast.makeText(a, a.getString(R.string.statuses_pick_failed), Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun askAllFiles() {
+        if (Build.VERSION.SDK_INT < 30) return
+        try {
+            val intent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION)
+            intent.data = Uri.parse("package:" + a.packageName)
+            a.startActivity(intent)
+        } catch (t: Throwable) {
+            try {
+                a.startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+            } catch (t2: Throwable) {
+                Toast.makeText(a, a.getString(R.string.statuses_pick_failed), Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private inner class StatusAdapter(private val data: List<StatusItem>) : BaseAdapter() {
+        override fun getCount(): Int = data.size
+        override fun getItem(position: Int): Any = data[position]
+        override fun getItemId(position: Int): Long = data[position].modified
+
+        override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
+            val item = data[position]
+            val row = LinearLayout(a)
+            row.orientation = LinearLayout.HORIZONTAL
+            row.gravity = Gravity.CENTER_VERTICAL
+            row.setPadding(Ui.dp(a, 10), Ui.dp(a, 10), Ui.dp(a, 10), Ui.dp(a, 10))
+            row.background = Ui.round(Ui.CARD, Ui.dp(a, 16))
+
+            val thumb = ImageView(a)
+            thumb.scaleType = ImageView.ScaleType.CENTER_CROP
+            thumb.setBackgroundColor(Ui.CARD2)
+            thumb.setImageResource(R.drawable.ic_eye)
+            thumb.setColorFilter(Ui.MUT)
+            row.addView(thumb, Ui.lp(Ui.dp(a, 56), Ui.dp(a, 56)))
+            Thumbs.load(a, item, Ui.dp(a, 56) * 2) { bitmap ->
+                if (bitmap != null) {
+                    thumb.clearColorFilter()
+                    thumb.setImageBitmap(bitmap)
+                }
+            }
+
+            val column = LinearLayout(a)
+            column.orientation = LinearLayout.VERTICAL
+            val kind = if (item.isVideo) a.getString(R.string.status_video) else a.getString(R.string.status_image)
+            column.addView(Ui.text(a, kind, 14f, Ui.TEXT, true))
+            val whenLine = Ui.text(a, Ui.whenText(a, item.modified), 12f, Ui.MUT)
+            val whenLp = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            whenLp.topMargin = Ui.dp(a, 3)
+            column.addView(whenLine, whenLp)
+            val columnLp = Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            columnLp.marginStart = Ui.dp(a, 12)
+            row.addView(column, columnLp)
+
+            val save = Ui.button(a, a.getString(R.string.status_save))
+            save.setOnClickListener {
+                val ok = Statuses.save(a, item)
+                Toast.makeText(
+                    a,
+                    a.getString(if (ok) R.string.status_saved else R.string.status_save_failed),
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+            row.addView(save)
+
+            val share = Ui.button(a, a.getString(R.string.status_share))
+            val shareLp = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            shareLp.marginStart = Ui.dp(a, 6)
+            share.setOnClickListener {
+                if (!Statuses.share(a, item)) {
+                    Toast.makeText(a, a.getString(R.string.status_share_failed), Toast.LENGTH_SHORT).show()
+                }
+            }
+            row.addView(share, shareLp)
+
+            row.setOnClickListener { ViewerActivity.open(a, position) }
+            return row
+        }
+    }
+}

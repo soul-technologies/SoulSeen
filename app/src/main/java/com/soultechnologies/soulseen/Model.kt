@@ -1,0 +1,108 @@
+package com.soultechnologies.soulseen
+
+import android.content.Context
+import android.content.SharedPreferences
+
+/** One conversation as the list shows it. */
+data class Conversation(
+    val id: Long,
+    val pkg: String,
+    val title: String,
+    val isGroup: Boolean,
+    val lastTs: Long,
+    val lastText: String,
+    val count: Int
+)
+
+/** One captured message. */
+data class Msg(
+    val id: Long,
+    val convId: Long,
+    val pkg: String,
+    val sender: String,
+    val body: String,
+    val ts: Long
+)
+
+/** One search hit, with the conversation it belongs to. */
+data class Hit(
+    val convId: Long,
+    val convTitle: String,
+    val pkg: String,
+    val sender: String,
+    val body: String,
+    val ts: Long
+)
+
+/** What the parser pulls out of a notification. Pure data, so it can be tested. */
+data class Parsed(
+    val sender: String,
+    val body: String,
+    val ts: Long,
+    val convTitle: String,
+    val isGroup: Boolean
+)
+
+/** One file in the statuses folder. */
+data class StatusItem(
+    val name: String,
+    val uri: String,
+    val isVideo: Boolean,
+    val size: Long,
+    val modified: Long
+)
+
+data class ScanResult(
+    val items: List<StatusItem>,
+    val source: String,
+    val dirs: Int
+)
+
+/** Everything the app remembers between runs. All of it stays on the phone. */
+object Prefs {
+    private const val FILE = "soulseen"
+    private lateinit var sp: SharedPreferences
+
+    val DEFAULT_ON = linkedSetOf(
+        "com.whatsapp",
+        "com.whatsapp.w4b",
+        "com.facebook.orca",
+        "org.telegram.messenger",
+        "org.thoughtcrime.securesms"
+    )
+
+    fun init(c: Context) {
+        if (!::sp.isInitialized) sp = c.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+    }
+
+    fun capture(pkg: String): Boolean = sp.getBoolean("cap:$pkg", DEFAULT_ON.contains(pkg))
+
+    fun setCapture(pkg: String, on: Boolean) {
+        sp.edit().putBoolean("cap:$pkg", on).apply()
+    }
+
+    fun known(): MutableSet<String> = HashSet(sp.getStringSet("known", emptySet()) ?: emptySet())
+
+    fun noteKnown(pkg: String) {
+        val set = known()
+        if (set.add(pkg)) sp.edit().putStringSet("known", set).apply()
+    }
+
+    var ownNotification: Boolean
+        get() = sp.getBoolean("ownNotif", true)
+        set(v) {
+            sp.edit().putBoolean("ownNotif", v).apply()
+        }
+
+    var safTree: String?
+        get() = sp.getString("safTree", null)
+        set(v) {
+            sp.edit().putString("safTree", v).apply()
+        }
+
+    var lastCapture: Long
+        get() = sp.getLong("lastCapture", 0L)
+        set(v) {
+            sp.edit().putLong("lastCapture", v).apply()
+        }
+}
