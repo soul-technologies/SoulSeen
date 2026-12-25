@@ -71,14 +71,19 @@ case "$ENABLED" in
 esac
 
 # The folder WhatsApp leaves its statuses in.
+# Two folders, the way a real phone has them: the old WhatsApp/Media one and the
+# Android/media one that Android 10 and newer actually use. Two files in the first,
+# three in the second, so the run proves both roots are read and merged into five.
 adb shell mkdir -p /sdcard/WhatsApp/Media/.Statuses >/dev/null 2>&1 || true
+adb shell mkdir -p /sdcard/Android/media/com.whatsapp/WhatsApp/Media/.Statuses >/dev/null 2>&1 || true
 adb push tools/samples/status-1.jpg /sdcard/WhatsApp/Media/.Statuses/seen-1.jpg >/dev/null || true
 adb push tools/samples/status-2.jpg /sdcard/WhatsApp/Media/.Statuses/seen-2.jpg >/dev/null || true
-adb push tools/samples/status-3.mp4 /sdcard/WhatsApp/Media/.Statuses/seen-3.mp4 >/dev/null || true
-adb push tools/samples/status-4.jpg /sdcard/WhatsApp/Media/.Statuses/seen-4.jpg >/dev/null || true
-adb push tools/samples/status-5.mp4 /sdcard/WhatsApp/Media/.Statuses/seen-5.mp4 >/dev/null || true
+adb push tools/samples/status-3.mp4 /sdcard/Android/media/com.whatsapp/WhatsApp/Media/.Statuses/seen-3.mp4 >/dev/null || true
+adb push tools/samples/status-4.jpg /sdcard/Android/media/com.whatsapp/WhatsApp/Media/.Statuses/seen-4.jpg >/dev/null || true
+adb push tools/samples/status-5.mp4 /sdcard/Android/media/com.whatsapp/WhatsApp/Media/.Statuses/seen-5.mp4 >/dev/null || true
 echo "=== what is in the statuses folder on this emulator ==="
-adb shell ls -la /sdcard/WhatsApp/Media/.Statuses 2>&1 | tail -12
+adb shell ls -la /sdcard/WhatsApp/Media/.Statuses 2>&1 | tail -6
+adb shell ls -la /sdcard/Android/media/com.whatsapp/WhatsApp/Media/.Statuses 2>&1 | tail -6
 
 adb logcat -c >/dev/null 2>&1 || true
 
@@ -165,6 +170,18 @@ if [ "$API" = "29" ]; then
 else
   echo "note: the exact count is only required on API 29, where legacy storage exists"
 fi
+
+# The folder he picks: the app is handed a real tree URI with a real grant, exactly
+# like the picker gives it, and must read the statuses inside it and merge them in.
+TREE="content://com.android.externalstorage.documents/tree/primary%3AAndroid%2Fmedia%2Fcom.whatsapp%2FWhatsApp%2FMedia%2F.Statuses"
+adb shell am start -a android.intent.action.VIEW --grant-read-uri-permission \
+  -d "soulseen://debug/saf?tree=$TREE" -n "$ACT" >/dev/null 2>&1 || true
+for i in $(seq 1 15); do
+  adb logcat -d > "$OUT/logcat.txt" 2>/dev/null || true
+  if grep -q "SEEN saf tree n=" "$OUT/logcat.txt"; then break; fi
+  sleep 1
+done
+grep "SEEN saf tree n=" "$OUT/logcat.txt" | tail -2 || true
 
 # Every item must really open: photos decode, videos have a readable stream.
 adb shell am start -a android.intent.action.VIEW -d "soulseen://debug/probe" -n "$ACT" >/dev/null 2>&1 || true

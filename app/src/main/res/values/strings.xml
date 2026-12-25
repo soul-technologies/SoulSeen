@@ -122,4 +122,7 @@
     <string name="fb_failed_reason">مش هينفع:</string>
     <string name="fb_quality_hd">جودة عالية</string>
     <string name="fb_quality_sd">جودة عادية</string>
+    <string name="diag_hint">لو واتساب بيعرض حالات أكتر من كده، دوس «اختار فولدر الحالات» واختار فولدر .Statuses بتاع واتساب.</string>
+    <string name="statuses_pick_count">تم. لقيت %1$d حالة في الفولدر اللي اخترته.</string>
+    <string name="statuses_pick_empty">الفولدر اللي اخترته مفيهوش صور ولا فيديوهات. اختار فولدر .Statuses نفسه، أو الفولدر اللي فوقه.</string>
 </resources>

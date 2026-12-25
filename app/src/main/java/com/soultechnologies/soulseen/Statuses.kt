@@ -50,18 +50,27 @@ object Statuses {
         val checks = ArrayList<FolderCheck>()
         val found = LinkedHashMap<String, StatusItem>()
         var dirs = 0
+        var blocked = false
 
         for (root in ROOTS) {
             val base = File(root)
-            if (!base.isDirectory) {
-                checks.add(FolderCheck(root, 0, "missing"))
+            if (!base.exists()) {
+                checks.add(FolderCheck(root, 0, "not there"))
+                continue
+            }
+            val readable = try {
+                base.canRead() && base.listFiles() != null
+            } catch (t: Throwable) {
+                false
+            }
+            if (!readable) {
+                blocked = true
+                checks.add(FolderCheck(root, 0, "the phone will not let the app read it"))
                 continue
             }
             val statusDirs = ArrayList<File>()
             collectStatusDirs(base, 0, statusDirs)
-            if (statusDirs.isEmpty()) {
-                checks.add(FolderCheck(root, 0, "no .Statuses folder here"))
-            }
+            if (statusDirs.isEmpty()) checks.add(FolderCheck(root, 0, "no .Statuses folder inside"))
             for (dir in statusDirs) {
                 dirs++
                 val files = listStatuses(dir)
@@ -72,7 +81,7 @@ object Statuses {
 
         try {
             val extra = fromMediaStore(c)
-            if (extra.isNotEmpty()) checks.add(FolderCheck("MediaStore", extra.size, "indexed"))
+            if (extra.isNotEmpty()) checks.add(FolderCheck("MediaStore", extra.size, "indexed by the phone"))
             for (item in extra) {
                 if (!found.containsKey(item.uri)) found[item.uri] = item
             }
@@ -80,16 +89,25 @@ object Statuses {
             Log.w(App.TAG, "SEEN mediastore failed", t)
         }
 
-        val items = found.values.sortedByDescending { it.modified }
-        if (items.isNotEmpty()) return ScanResult(items, "auto", dirs, checks)
-
+        // The folder he picked counts as well, even when the automatic scan already
+        // found something: it can only add to what is on the screen.
+        var usedSaf = false
         val tree = Prefs.safTree
         if (tree != null) {
             val fromTree = scanTree(c, Uri.parse(tree))
-            checks.add(FolderCheck(tree, fromTree.size, if (fromTree.isEmpty()) "chosen folder is empty" else "read"))
-            if (fromTree.isNotEmpty()) return ScanResult(fromTree, "saf", 1, checks)
+            checks.add(FolderCheck("the folder you chose", fromTree.size, if (fromTree.isEmpty()) "empty" else "read"))
+            if (fromTree.isNotEmpty()) usedSaf = true
+            for (item in fromTree) if (!found.containsKey(item.uri)) found[item.uri] = item
         }
-        return ScanResult(emptyList(), "none", dirs, checks)
+
+        val items = found.values.sortedByDescending { it.modified }
+        val source = when {
+            usedSaf && dirs > 0 -> "auto+saf"
+            usedSaf -> "saf"
+            dirs > 0 -> "auto"
+            else -> "none"
+        }
+        return ScanResult(items, source, dirs, checks, blocked)
     }
 
     /** Any folder whose name starts with .Statuses, at any depth under a WhatsApp media root. */
@@ -154,37 +172,62 @@ object Statuses {
         return out
     }
 
+    /**
+     * Reads a folder he picked himself. It walks into sub-folders too, so picking
+     * WhatsApp's Media folder or the .Statuses folder both work, and it stops at a
+     * sane depth and count so a huge folder cannot freeze the app.
+     */
     private fun scanTree(c: Context, tree: Uri): List<StatusItem> {
         val out = ArrayList<StatusItem>()
         try {
-            val root = DocumentsContract.getTreeDocumentId(tree)
-            val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, root)
-            val projection = arrayOf(
-                DocumentsContract.Document.COLUMN_DOCUMENT_ID,
-                DocumentsContract.Document.COLUMN_DISPLAY_NAME,
-                DocumentsContract.Document.COLUMN_MIME_TYPE,
-                DocumentsContract.Document.COLUMN_SIZE,
-                DocumentsContract.Document.COLUMN_LAST_MODIFIED
-            )
+            val rootId = DocumentsContract.getTreeDocumentId(tree)
+            walkTree(c, tree, rootId, 0, out)
+        } catch (t: Throwable) {
+            Log.w(App.TAG, "SEEN saf scan failed", t)
+        }
+        return out.sortedByDescending { it.modified }
+    }
+
+    private fun walkTree(c: Context, tree: Uri, docId: String, depth: Int, out: MutableList<StatusItem>) {
+        if (depth > 4 || out.size >= 400) return
+        val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, docId)
+        val projection = arrayOf(
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            DocumentsContract.Document.COLUMN_MIME_TYPE,
+            DocumentsContract.Document.COLUMN_SIZE,
+            DocumentsContract.Document.COLUMN_LAST_MODIFIED
+        )
+        val subDirs = ArrayList<String>()
+        try {
             c.contentResolver.query(children, projection, null, null, null)?.use { cur ->
                 while (cur.moveToNext()) {
                     val id = cur.getString(0) ?: continue
                     val name = cur.getString(1) ?: continue
                     val mime = cur.getString(2) ?: ""
-                    val size = cur.getLong(3)
-                    val modified = cur.getLong(4)
+                    if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
+                        subDirs.add(id)
+                        continue
+                    }
                     val ext = name.substringAfterLast('.', "").lowercase()
                     val video = mime.startsWith("video") || VIDEO_EXT.contains(ext)
                     val image = mime.startsWith("image") || IMAGE_EXT.contains(ext)
                     if (!video && !image) continue
                     val uri = DocumentsContract.buildDocumentUriUsingTree(tree, id)
-                    out.add(StatusItem(name, uri.toString(), video, size, modified))
+                    out.add(StatusItem(name, uri.toString(), video, cur.getLong(3), cur.getLong(4)))
                 }
             }
         } catch (t: Throwable) {
-            Log.w(App.TAG, "SEEN saf scan failed", t)
+            Log.w(App.TAG, "SEEN saf folder failed", t)
         }
-        return out.sortedByDescending { it.modified }
+        for (id in subDirs) walkTree(c, tree, id, depth + 1, out)
+    }
+
+    /** How many photos and videos a folder he picked holds, for the confirmation message. */
+    fun scanTreeCount(c: Context, tree: Uri): Int = try {
+        scanTree(c, tree).size
+    } catch (t: Throwable) {
+        0
     }
 
     /** Null when the file really opens; otherwise one plain reason. */

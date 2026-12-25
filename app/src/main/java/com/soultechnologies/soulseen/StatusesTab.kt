@@ -100,9 +100,8 @@ class StatusesTab(private val a: MainActivity) {
             all.setOnClickListener { askAllFiles() }
             buttons.addView(all, allLp)
         }
-        sourceLine = Ui.text(a, "", 11f, Ui.MUT)
-        sourceLine.maxLines = 1
-        sourceLine.ellipsize = TextUtils.TruncateAt.END
+        sourceLine = Ui.text(a, "", 10f, Ui.MUT)
+        sourceLine.maxLines = 3
         val sourceLp = Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         sourceLp.marginStart = Ui.dp(a, 10)
         buttons.addView(sourceLine, sourceLp)
@@ -145,6 +144,11 @@ class StatusesTab(private val a: MainActivity) {
         val bodyLp = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         bodyLp.topMargin = Ui.dp(a, 8)
         box.addView(body, bodyLp)
+        val pick = Ui.button(a, a.getString(R.string.statuses_pick), true)
+        pick.setOnClickListener { pickFolder() }
+        val pickLp = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        pickLp.topMargin = Ui.dp(a, 14)
+        box.addView(pick, pickLp)
         return box
     }
 
@@ -161,6 +165,7 @@ class StatusesTab(private val a: MainActivity) {
         subtitle.text = a.getString(R.string.statuses_sub, items.size)
         sourceLine.text = when (source) {
             "auto" -> a.getString(R.string.settings_storage_auto)
+            "auto+saf" -> a.getString(R.string.settings_storage_auto) + " + " + a.getString(R.string.settings_storage_saf)
             "saf" -> a.getString(R.string.settings_storage_saf)
             else -> a.getString(R.string.settings_storage_none)
         }
@@ -175,7 +180,13 @@ class StatusesTab(private val a: MainActivity) {
         try {
             a.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
             Prefs.safTree = uri.toString()
-            Toast.makeText(a, a.getString(R.string.statuses_pick_done), Toast.LENGTH_SHORT).show()
+            val read = Statuses.scanTreeCount(a, uri)
+            val msg = if (read > 0) {
+                a.getString(R.string.statuses_pick_count, read)
+            } else {
+                a.getString(R.string.statuses_pick_empty)
+            }
+            Toast.makeText(a, msg, Toast.LENGTH_LONG).show()
         } catch (t: Throwable) {
             Toast.makeText(a, a.getString(R.string.statuses_pick_failed), Toast.LENGTH_SHORT).show()
         }
@@ -211,18 +222,19 @@ class StatusesTab(private val a: MainActivity) {
         if (!::diag.isInitialized) return
         diag.removeAllViews()
         diag.addView(Ui.text(a, a.getString(R.string.diag_title), 12f, Ui.MUT, true))
-        var shown = 0
         for (check in result.checks) {
-            if (shown >= 8) break
-            val line = check.path.replace("/storage/emulated/0/", "") + " -> " + check.files + " (" + check.note + ")"
+            val line = check.path.replace("/storage/emulated/0/", "") + "  ->  " + check.files + "  (" + check.note + ")"
             val t = Ui.text(a, line, 10f, Ui.MUT)
-            t.maxLines = 2
-            val lp = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            t.maxLines = 4
+            val lp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             lp.topMargin = Ui.dp(a, 3)
             diag.addView(t, lp)
-            shown++
         }
-        diag.visibility = if (result.items.isEmpty()) View.VISIBLE else View.GONE
+        val hint = Ui.text(a, a.getString(R.string.diag_hint), 11f, Ui.ACCENT)
+        val hintLp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        hintLp.topMargin = Ui.dp(a, 8)
+        diag.addView(hint, hintLp)
+        diag.visibility = View.VISIBLE
     }
 
     private inner class StatusAdapter(private val data: List<StatusItem>) : BaseAdapter() {

@@ -56,7 +56,8 @@ data class ScanResult(
     val items: List<StatusItem>,
     val source: String,
     val dirs: Int,
-    val checks: List<FolderCheck> = emptyList()
+    val checks: List<FolderCheck> = emptyList(),
+    val blocked: Boolean = false
 )
 
 /** What one folder looked like, so the app can show why a status is missing. */

@@ -233,6 +233,22 @@ class MainActivity : Activity() {
                 }.start()
                 return
             }
+            "saf" -> {
+                // Used by the test run: reads a folder tree the way the picker would.
+                val tree = data.getQueryParameter("tree") ?: return
+                Prefs.safTree = tree
+                val ctx = applicationContext
+                Thread {
+                    val count = Statuses.scanTreeCount(ctx, Uri.parse(tree))
+                    android.util.Log.i(App.TAG, "SEEN saf tree n=" + count)
+                    val all = Statuses.scan(ctx)
+                    android.util.Log.i(App.TAG, "SEEN statuses=" + all.items.size + " source=" + all.source + " dirs=" + all.dirs)
+                    for (check in all.checks) {
+                        android.util.Log.i(App.TAG, "SEEN folder path=" + check.path + " n=" + check.files + " note=" + check.note)
+                    }
+                }.start()
+                return
+            }
             "lang" -> {
                 val tag = data.getQueryParameter("tag")
                 Prefs.lang = tag ?: "auto"
