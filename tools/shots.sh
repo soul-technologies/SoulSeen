@@ -237,7 +237,7 @@ sleep 2
 tap_text "Media" || true
 sleep 2
 echo "picker step 5: $(dump_ui 5)"
-tap_text "use this folder" || tap_text "select this folder" || true
+tap_text "use this folder" || tap_text "select this folder" || tap_text "button1" || true
 sleep 3
 echo "picker step 6: $(dump_ui 6)"
 tap_text "allow" || true
