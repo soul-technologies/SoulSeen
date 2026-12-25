@@ -99,4 +99,12 @@
     <string name="app_unknown">App</string>
     <string name="open_failed">Could not open the app</string>
     <string name="unknown_sender">No name</string>
+    <string name="status_watch">Watch</string>
+    <string name="diag_title">What was checked</string>
+    <string name="status_cannot_open">This status cannot be opened:</string>
+    <string name="lang_title">Language</string>
+    <string name="lang_auto">Same as the phone</string>
+    <string name="lang_ar">العربية</string>
+    <string name="lang_en">English</string>
+    <string name="settings_lang_body">Pick the app language. Same as the phone follows the device.</string>
 </resources>

@@ -28,7 +28,7 @@ import java.util.Locale
 class MainActivity : Activity() {
 
     override fun attachBaseContext(newBase: Context) {
-        super.attachBaseContext(DebugLang.wrap(newBase))
+        super.attachBaseContext(Lang.wrap(newBase))
     }
 
     private lateinit var frame: FrameLayout
@@ -201,8 +201,26 @@ class MainActivity : Activity() {
                 Prefs.noteKnown(pkg)
             }
             "clear" -> Db.get(this).deleteAll()
+            "probe" -> {
+                val items = Statuses.scan(this).items
+                val ctx = applicationContext
+                Thread {
+                    for (item in items) {
+                        val problem = Statuses.probe(ctx, item)
+                        if (problem == null) {
+                            android.util.Log.i(App.TAG, "SEEN open ok uri=" + item.name + " video=" + item.isVideo)
+                        } else {
+                            android.util.Log.i(App.TAG, "SEEN open failed uri=" + item.name + " reason=" + problem)
+                        }
+                    }
+                    android.util.Log.i(App.TAG, "SEEN probe done n=" + items.size)
+                }.start()
+                return
+            }
             "lang" -> {
-                Prefs.forcedLang = data.getQueryParameter("tag")
+                val tag = data.getQueryParameter("tag")
+                Prefs.lang = tag ?: "auto"
+                Prefs.forcedLang = null
                 recreate()
                 return
             }
@@ -211,11 +229,16 @@ class MainActivity : Activity() {
     }
 }
 
-/** Debug builds only: forces a language so the emulator can photograph the Arabic UI. */
-object DebugLang {
+/** The language he picks in Settings: Arabic, English, or follow the phone. */
+object Lang {
+    fun tag(): String? = when (Prefs.lang) {
+        "ar" -> "ar"
+        "en" -> "en"
+        else -> Prefs.forcedLang
+    }
+
     fun wrap(base: Context): Context {
-        if (!BuildConfig.DEBUG) return base
-        val tag = Prefs.forcedLang ?: return base
+        val tag = tag() ?: return base
         val locale = Locale.forLanguageTag(tag)
         Locale.setDefault(locale)
         val config = Configuration(base.resources.configuration)

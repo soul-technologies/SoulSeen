@@ -72,6 +72,8 @@ adb shell mkdir -p /sdcard/WhatsApp/Media/.Statuses >/dev/null 2>&1 || true
 adb push tools/samples/status-1.jpg /sdcard/WhatsApp/Media/.Statuses/seen-1.jpg >/dev/null || true
 adb push tools/samples/status-2.jpg /sdcard/WhatsApp/Media/.Statuses/seen-2.jpg >/dev/null || true
 adb push tools/samples/status-3.mp4 /sdcard/WhatsApp/Media/.Statuses/seen-3.mp4 >/dev/null || true
+adb push tools/samples/status-4.jpg /sdcard/WhatsApp/Media/.Statuses/seen-4.jpg >/dev/null || true
+adb push tools/samples/status-5.mp4 /sdcard/WhatsApp/Media/.Statuses/seen-5.mp4 >/dev/null || true
 
 adb logcat -c >/dev/null 2>&1 || true
 
@@ -136,10 +138,27 @@ echo "=== why anything was skipped ==="
 grep "SEEN skip" "$OUT/logcat.txt" | tail -8 || true
 
 if [ "$API" = "29" ]; then
-  check "SEEN statuses=3" "the three status files were found"
+  check "SEEN statuses=5" "all five status files were found"
 else
-  echo "note: statuses are only required on API 29, where legacy storage exists"
+  echo "note: the exact count is only required on API 29, where legacy storage exists"
 fi
+
+# Every item must really open: photos decode, videos have a readable stream.
+adb shell am start -a android.intent.action.VIEW -d "soulseen://debug/probe" -n "$DBG/.MainActivity" >/dev/null 2>&1 || true
+sleep 8
+adb logcat -d > "$OUT/logcat.txt" 2>/dev/null || true
+if grep -q "SEEN probe done" "$OUT/logcat.txt"; then
+  echo "ok: every status was opened and checked"
+else
+  echo "FAIL: the status check never finished"
+  fail=1
+fi
+if grep -q "SEEN open failed" "$OUT/logcat.txt"; then
+  echo "FAIL: a status file could not be opened"
+  grep "SEEN open failed" "$OUT/logcat.txt" | head -5
+  fail=1
+fi
+grep "SEEN open ok" "$OUT/logcat.txt" | head -6 || true
 
 if grep -q "FATAL EXCEPTION" "$OUT/logcat.txt"; then
   echo "FAIL: the app crashed"

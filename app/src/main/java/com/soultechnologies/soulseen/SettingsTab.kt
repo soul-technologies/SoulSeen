@@ -93,6 +93,28 @@ class SettingsTab(private val a: MainActivity) {
             apps.addView(appRow(pkg))
         }
 
+        // Language
+        val lang = section(a.getString(R.string.lang_title))
+        body(lang, a.getString(R.string.settings_lang_body))
+        val langRow = LinearLayout(a)
+        langRow.orientation = LinearLayout.HORIZONTAL
+        langRow.gravity = Gravity.CENTER_VERTICAL
+        val langLp = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        langLp.topMargin = Ui.dp(a, 8)
+        val options = listOf("auto" to R.string.lang_auto, "ar" to R.string.lang_ar, "en" to R.string.lang_en)
+        for ((value, label) in options) {
+            val chip = Ui.button(a, a.getString(label), Prefs.lang == value)
+            val chipLp = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            chipLp.marginEnd = Ui.dp(a, 6)
+            chip.setOnClickListener {
+                Prefs.lang = value
+                Prefs.forcedLang = null
+                a.recreate()
+            }
+            langRow.addView(chip, chipLp)
+        }
+        lang.addView(langRow, langLp)
+
         // Statuses storage
         val storage = section(a.getString(R.string.settings_storage_title))
         storageLine = body(storage, "")

@@ -1,6 +1,8 @@
 package com.soultechnologies.soulseen
 
 import android.content.ContentValues
+import android.graphics.BitmapFactory
+import android.media.MediaMetadataRetriever
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -23,51 +25,131 @@ import java.io.InputStream
  */
 object Statuses {
 
-    private val FOLDERS = listOf(
-        "/storage/emulated/0/Android/media/com.whatsapp/WhatsApp/Media/.Statuses",
-        "/storage/emulated/0/WhatsApp/Media/.Statuses",
-        "/storage/emulated/0/Android/media/com.whatsapp.w4b/WhatsApp Business/Media/.Statuses",
-        "/storage/emulated/0/WhatsApp Business/Media/.Statuses"
+    private val ROOTS = listOf(
+        "/storage/emulated/0/Android/media/com.whatsapp/WhatsApp/Media",
+        "/storage/emulated/0/WhatsApp/Media",
+        "/storage/emulated/0/Android/media/com.whatsapp.w4b/WhatsApp Business/Media",
+        "/storage/emulated/0/WhatsApp Business/Media",
+        "/storage/emulated/0/Android/media/com.whatsapp.w4b/Media",
+        "/storage/emulated/0/Android/media/com.whatsapp"
     )
 
-    private val IMAGE_EXT = setOf("jpg", "jpeg", "png", "webp")
-    private val VIDEO_EXT = setOf("mp4", "3gp")
+    private val IMAGE_EXT = setOf("jpg", "jpeg", "png", "webp", "gif", "heic")
+    private val VIDEO_EXT = setOf("mp4", "3gp", "m4v", "mov", "mkv")
 
     fun scan(c: Context): ScanResult {
         val result = scanInner(c)
         Log.i(App.TAG, "SEEN statuses=" + result.items.size + " source=" + result.source + " dirs=" + result.dirs)
+        for (check in result.checks) {
+            Log.i(App.TAG, "SEEN folder path=" + check.path + " n=" + check.files + " note=" + check.note)
+        }
         return result
     }
 
     private fun scanInner(c: Context): ScanResult {
-        val items = ArrayList<StatusItem>()
+        val checks = ArrayList<FolderCheck>()
+        val found = LinkedHashMap<String, StatusItem>()
         var dirs = 0
-        for (path in FOLDERS) {
-            val dir = File(path)
-            if (dir.isDirectory) {
+
+        for (root in ROOTS) {
+            val base = File(root)
+            if (!base.isDirectory) {
+                checks.add(FolderCheck(root, 0, "missing"))
+                continue
+            }
+            val statusDirs = ArrayList<File>()
+            collectStatusDirs(base, 0, statusDirs)
+            if (statusDirs.isEmpty()) {
+                checks.add(FolderCheck(root, 0, "no .Statuses folder here"))
+            }
+            for (dir in statusDirs) {
                 dirs++
-                items.addAll(scanDir(dir))
+                val files = listStatuses(dir)
+                checks.add(FolderCheck(dir.absolutePath, files.size, if (files.isEmpty()) "empty" else "read"))
+                for (item in files) found[item.uri] = item
             }
         }
-        if (items.isNotEmpty()) return ScanResult(items.sortedByDescending { it.modified }.take(80), "auto", dirs)
+
+        try {
+            val extra = fromMediaStore(c)
+            if (extra.isNotEmpty()) checks.add(FolderCheck("MediaStore", extra.size, "indexed"))
+            for (item in extra) {
+                if (!found.containsKey(item.uri)) found[item.uri] = item
+            }
+        } catch (t: Throwable) {
+            Log.w(App.TAG, "SEEN mediastore failed", t)
+        }
+
+        val items = found.values.sortedByDescending { it.modified }
+        if (items.isNotEmpty()) return ScanResult(items, "auto", dirs, checks)
 
         val tree = Prefs.safTree
         if (tree != null) {
             val fromTree = scanTree(c, Uri.parse(tree))
-            if (fromTree.isNotEmpty()) return ScanResult(fromTree, "saf", 1)
+            checks.add(FolderCheck(tree, fromTree.size, if (fromTree.isEmpty()) "chosen folder is empty" else "read"))
+            if (fromTree.isNotEmpty()) return ScanResult(fromTree, "saf", 1, checks)
         }
-        return ScanResult(emptyList(), "none", dirs)
+        return ScanResult(emptyList(), "none", dirs, checks)
     }
 
-    private fun scanDir(dir: File): List<StatusItem> {
+    /** Any folder whose name starts with .Statuses, at any depth under a WhatsApp media root. */
+    private fun collectStatusDirs(dir: File, depth: Int, out: MutableList<File>) {
+        if (depth > 4) return
+        val name = dir.name.lowercase()
+        if (name.startsWith(".statuses") || name == "statuses") {
+            out.add(dir)
+            return
+        }
+        val children = dir.listFiles() ?: return
+        for (child in children) {
+            if (child.isDirectory) collectStatusDirs(child, depth + 1, out)
+        }
+    }
+
+    private fun listStatuses(dir: File): List<StatusItem> {
         val files = dir.listFiles() ?: return emptyList()
         val out = ArrayList<StatusItem>()
         for (f in files) {
-            if (!f.isFile || f.length() <= 0L) continue
+            if (!f.isFile) continue
             val ext = f.extension.lowercase()
             val video = VIDEO_EXT.contains(ext)
             if (!video && !IMAGE_EXT.contains(ext)) continue
+            if (f.length() <= 0L) continue
             out.add(StatusItem(f.name, Uri.fromFile(f).toString(), video, f.length(), f.lastModified()))
+        }
+        return out
+    }
+
+    private fun fromMediaStore(c: Context): List<StatusItem> {
+        val out = ArrayList<StatusItem>()
+        val projection = arrayOf(
+            MediaStore.MediaColumns.DATA,
+            MediaStore.MediaColumns.DISPLAY_NAME,
+            MediaStore.MediaColumns.SIZE,
+            MediaStore.MediaColumns.DATE_MODIFIED,
+            MediaStore.MediaColumns.MIME_TYPE
+        )
+        val selection = MediaStore.MediaColumns.DATA + " LIKE ?"
+        c.contentResolver.query(
+            MediaStore.Files.getContentUri("external"),
+            projection,
+            selection,
+            arrayOf("%/.Statuses/%"),
+            null
+        )?.use { cur ->
+            while (cur.moveToNext()) {
+                val path = cur.getString(0) ?: continue
+                val mime = cur.getString(4) ?: ""
+                val name = cur.getString(1) ?: File(path).name
+                val size = cur.getLong(2)
+                val modified = cur.getLong(3) * 1000L
+                val video = mime.startsWith("video")
+                val image = mime.startsWith("image")
+                if (!video && !image) continue
+                val file = File(path)
+                if (!file.exists() || file.length() <= 0L) continue
+                out.add(StatusItem(name, Uri.fromFile(file).toString(), video, size, modified))
+            }
         }
         return out
     }
@@ -102,7 +184,32 @@ object Statuses {
         } catch (t: Throwable) {
             Log.w(App.TAG, "SEEN saf scan failed", t)
         }
-        return out.sortedByDescending { it.modified }.take(80)
+        return out.sortedByDescending { it.modified }
+    }
+
+    /** Null when the file really opens; otherwise one plain reason. */
+    fun probe(c: Context, item: StatusItem): String? {
+        return try {
+            if (item.isVideo) {
+                val retriever = MediaMetadataRetriever()
+                if (item.uri.startsWith("content:")) {
+                    retriever.setDataSource(c, Uri.parse(item.uri))
+                } else {
+                    retriever.setDataSource(Uri.parse(item.uri).path)
+                }
+                val duration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+                retriever.release()
+                if (duration == null) "the video has no readable stream" else null
+            } else {
+                val bounds = BitmapFactory.Options()
+                bounds.inJustDecodeBounds = true
+                val stream = open(c, item) ?: return "the file cannot be opened"
+                stream.use { BitmapFactory.decodeStream(it, null, bounds) }
+                if (bounds.outWidth <= 0) "this is not a readable image" else null
+            }
+        } catch (t: Throwable) {
+            t.message ?: "this file cannot be read"
+        }
     }
 
     fun open(c: Context, item: StatusItem): InputStream? = try {

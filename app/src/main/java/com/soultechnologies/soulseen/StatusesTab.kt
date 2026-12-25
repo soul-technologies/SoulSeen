@@ -25,6 +25,7 @@ class StatusesTab(private val a: MainActivity) {
     private lateinit var empty: LinearLayout
     private lateinit var subtitle: TextView
     private lateinit var sourceLine: TextView
+    private lateinit var diag: LinearLayout
     private var items: List<StatusItem> = emptyList()
     private var source = "none"
 
@@ -76,6 +77,15 @@ class StatusesTab(private val a: MainActivity) {
         val noteWrap = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         noteWrap.bottomMargin = Ui.dp(a, 8)
         root.addView(note, noteWrap)
+
+        diag = LinearLayout(a)
+        diag.orientation = LinearLayout.VERTICAL
+        diag.setPadding(Ui.dp(a, 12), Ui.dp(a, 10), Ui.dp(a, 12), Ui.dp(a, 10))
+        diag.background = Ui.round(Ui.CARD, Ui.dp(a, 14))
+        diag.visibility = View.GONE
+        val diagWrap = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        diagWrap.bottomMargin = Ui.dp(a, 8)
+        root.addView(diag, diagWrap)
 
         val buttons = LinearLayout(a)
         buttons.orientation = LinearLayout.HORIZONTAL
@@ -156,6 +166,7 @@ class StatusesTab(private val a: MainActivity) {
         }
         list.adapter = StatusAdapter(items)
         empty.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
+        fillDiagnostics(result)
     }
 
     fun onFolderPicked(resultCode: Int, data: Intent?) {
@@ -196,6 +207,24 @@ class StatusesTab(private val a: MainActivity) {
         }
     }
 
+    private fun fillDiagnostics(result: ScanResult) {
+        if (!::diag.isInitialized) return
+        diag.removeAllViews()
+        diag.addView(Ui.text(a, a.getString(R.string.diag_title), 12f, Ui.MUT, true))
+        var shown = 0
+        for (check in result.checks) {
+            if (shown >= 8) break
+            val line = check.path.replace("/storage/emulated/0/", "") + " -> " + check.files + " (" + check.note + ")"
+            val t = Ui.text(a, line, 10f, Ui.MUT)
+            t.maxLines = 2
+            val lp = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            lp.topMargin = Ui.dp(a, 3)
+            diag.addView(t, lp)
+            shown++
+        }
+        diag.visibility = if (result.items.isEmpty()) View.VISIBLE else View.GONE
+    }
+
     private inner class StatusAdapter(private val data: List<StatusItem>) : BaseAdapter() {
         override fun getCount(): Int = data.size
         override fun getItem(position: Int): Any = data[position]
@@ -234,7 +263,13 @@ class StatusesTab(private val a: MainActivity) {
             columnLp.marginStart = Ui.dp(a, 12)
             row.addView(column, columnLp)
 
+            val watch = Ui.button(a, a.getString(R.string.status_watch), true)
+            watch.setOnClickListener { ViewerActivity.openUri(a, item.uri) }
+            row.addView(watch)
+
             val save = Ui.button(a, a.getString(R.string.status_save))
+            val saveLp = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            saveLp.marginStart = Ui.dp(a, 6)
             save.setOnClickListener {
                 val ok = Statuses.save(a, item)
                 Toast.makeText(
@@ -243,7 +278,7 @@ class StatusesTab(private val a: MainActivity) {
                     Toast.LENGTH_SHORT
                 ).show()
             }
-            row.addView(save)
+            row.addView(save, saveLp)
 
             val share = Ui.button(a, a.getString(R.string.status_share))
             val shareLp = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -255,7 +290,7 @@ class StatusesTab(private val a: MainActivity) {
             }
             row.addView(share, shareLp)
 
-            row.setOnClickListener { ViewerActivity.open(a, position) }
+            row.setOnClickListener { ViewerActivity.openUri(a, item.uri) }
             return row
         }
     }

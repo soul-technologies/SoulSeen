@@ -99,4 +99,12 @@
     <string name="app_unknown">تطبيق</string>
     <string name="open_failed">مش قادر أفتح التطبيق</string>
     <string name="unknown_sender">بدون اسم</string>
+    <string name="status_watch">شاهد</string>
+    <string name="diag_title">إيه اللي اتفحص</string>
+    <string name="status_cannot_open">مش قادر أفتح الحالة:</string>
+    <string name="lang_title">اللغة</string>
+    <string name="lang_auto">زي الموبايل</string>
+    <string name="lang_ar">عربي</string>
+    <string name="lang_en">English</string>
+    <string name="settings_lang_body">اختار لغة التطبيق. «زي الموبايل» يعني يمشي على لغة الجهاز.</string>
 </resources>

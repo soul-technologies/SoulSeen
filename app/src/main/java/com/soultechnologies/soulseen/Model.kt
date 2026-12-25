@@ -55,7 +55,15 @@ data class StatusItem(
 data class ScanResult(
     val items: List<StatusItem>,
     val source: String,
-    val dirs: Int
+    val dirs: Int,
+    val checks: List<FolderCheck> = emptyList()
+)
+
+/** What one folder looked like, so the app can show why a status is missing. */
+data class FolderCheck(
+    val path: String,
+    val files: Int,
+    val note: String
 )
 
 /** Everything the app remembers between runs. All of it stays on the phone. */
@@ -98,6 +106,12 @@ object Prefs {
         get() = sp.getString("safTree", null)
         set(v) {
             sp.edit().putString("safTree", v).apply()
+        }
+
+    var lang: String
+        get() = sp.getString("lang", "auto") ?: "auto"
+        set(v) {
+            sp.edit().putString("lang", v).apply()
         }
 
     var forcedLang: String?

@@ -19,6 +19,11 @@ import android.widget.Toast
 /** One conversation, read here without opening the original app. */
 class ChatActivity : Activity() {
 
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(Lang.wrap(newBase))
+    }
+
+
     private var convId = 0L
     private var conv: Conversation? = null
     private lateinit var list: ListView

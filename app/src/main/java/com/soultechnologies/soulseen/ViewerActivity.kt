@@ -8,6 +8,7 @@ import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Bundle
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -21,40 +22,51 @@ import android.widget.VideoView
 /** Watches one status inside the app. Nothing is reported back to WhatsApp. */
 class ViewerActivity : Activity() {
 
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(Lang.wrap(newBase))
+    }
+
     private var items: List<StatusItem> = emptyList()
     private var index = 0
     private lateinit var stage: FrameLayout
     private lateinit var counter: TextView
+    private lateinit var note: TextView
     private var video: VideoView? = null
+    private var downX = 0f
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         items = Statuses.scan(this).items
-        index = intent.getIntExtra("i", 0)
+        val wanted = intent.getStringExtra("uri")
+        index = 0
+        if (wanted != null) {
+            val at = items.indexOfFirst { it.uri == wanted }
+            if (at >= 0) index = at
+        } else {
+            index = intent.getIntExtra("i", 0)
+        }
         if (index < 0) index = 0
-        if (index > items.size - 1) index = if (items.isEmpty()) 0 else items.size - 1
+        if (items.isNotEmpty() && index > items.size - 1) index = items.size - 1
 
         val root = FrameLayout(this)
         root.setBackgroundColor(0xFF000000.toInt())
+        root.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> downX = event.x
+                MotionEvent.ACTION_UP -> {
+                    val dx = event.x - downX
+                    if (Math.abs(dx) > 140f) {
+                        if (dx < 0) next() else previous()
+                    }
+                }
+            }
+            false
+        }
 
         stage = FrameLayout(this)
-        root.addView(
-            stage,
-            FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-        )
-        root.addView(topBar(), FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            Gravity.TOP
-        ))
-        root.addView(bottomBar(), FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            Gravity.BOTTOM
-        ))
+        root.addView(stage, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        root.addView(topBar(), FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP))
+        root.addView(bottomBar(), FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
         setContentView(root)
         show()
     }
@@ -107,35 +119,62 @@ class ViewerActivity : Activity() {
     }
 
     private fun bottomBar(): View {
+        val column = LinearLayout(this)
+        column.orientation = LinearLayout.VERTICAL
+        column.setBackgroundColor(0x99000000.toInt())
+        column.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 18))
+
+        note = Ui.text(this, "", 12f, 0xFFFFC46B.toInt())
+        note.visibility = View.GONE
+        note.setPadding(0, 0, 0, Ui.dp(this, 8))
+        column.addView(note)
+
         val row = LinearLayout(this)
         row.orientation = LinearLayout.HORIZONTAL
         row.gravity = Gravity.CENTER
-        row.setBackgroundColor(0x99000000.toInt())
-        row.setPadding(Ui.dp(this, 12), Ui.dp(this, 10), Ui.dp(this, 12), Ui.dp(this, 18))
 
         val prev = Ui.button(this, "\u2039")
-        prev.setOnClickListener {
-            if (index > 0) {
-                index--
+        prev.setOnClickListener { previous() }
+        row.addView(prev)
+
+        val play = Ui.button(this, getString(R.string.status_play))
+        val playLp = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        playLp.marginStart = Ui.dp(this, 10)
+        play.setOnClickListener {
+            val v = video
+            if (v != null) {
+                if (v.isPlaying) v.pause() else v.start()
+            } else {
                 show()
             }
         }
-        row.addView(prev)
+        row.addView(play, playLp)
 
         val next = Ui.button(this, "\u203A")
         val nextLp = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         nextLp.marginStart = Ui.dp(this, 10)
-        next.setOnClickListener {
-            if (index < items.size - 1) {
-                index++
-                show()
-            }
-        }
+        next.setOnClickListener { next() }
         row.addView(next, nextLp)
-        return row
+
+        column.addView(row)
+        return column
     }
 
     private fun current(): StatusItem? = if (index in items.indices) items[index] else null
+
+    private fun next() {
+        if (index < items.size - 1) {
+            index++
+            show()
+        }
+    }
+
+    private fun previous() {
+        if (index > 0) {
+            index--
+            show()
+        }
+    }
 
     private fun show() {
         stage.removeAllViews()
@@ -144,9 +183,19 @@ class ViewerActivity : Activity() {
         val item = current()
         if (item == null) {
             counter.text = ""
+            note.visibility = View.VISIBLE
+            note.text = getString(R.string.statuses_empty_title)
             return
         }
         counter.text = (index + 1).toString() + " / " + items.size
+
+        val problem = Statuses.probe(this, item)
+        if (problem != null) {
+            note.visibility = View.VISIBLE
+            note.text = getString(R.string.status_cannot_open) + " " + problem
+            return
+        }
+        note.visibility = View.GONE
 
         if (item.isVideo) {
             val view = VideoView(this)
@@ -158,28 +207,25 @@ class ViewerActivity : Activity() {
                 player.isLooping = true
                 view.start()
             }
-            stage.addView(
-                view,
-                FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    Gravity.CENTER
-                )
-            )
+            view.setOnErrorListener { _, what, extra ->
+                note.visibility = View.VISIBLE
+                note.text = getString(R.string.status_cannot_open) + " (" + what + "/" + extra + ")"
+                true
+            }
+            stage.addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER))
             video = view
         } else {
             val image = ImageView(this)
             image.scaleType = ImageView.ScaleType.FIT_CENTER
-            stage.addView(
-                image,
-                FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT
-                )
-            )
+            stage.addView(image, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
             val size = resources.displayMetrics.widthPixels
             Thumbs.load(this, item, size) { bitmap: Bitmap? ->
-                if (bitmap != null) image.setImageBitmap(bitmap)
+                if (bitmap != null) {
+                    image.setImageBitmap(bitmap)
+                } else {
+                    note.visibility = View.VISIBLE
+                    note.text = getString(R.string.status_cannot_open)
+                }
             }
         }
     }
@@ -187,6 +233,10 @@ class ViewerActivity : Activity() {
     companion object {
         fun open(c: Context, index: Int) {
             c.startActivity(Intent(c, ViewerActivity::class.java).putExtra("i", index))
+        }
+
+        fun openUri(c: Context, uri: String) {
+            c.startActivity(Intent(c, ViewerActivity::class.java).putExtra("uri", uri))
         }
     }
 }
