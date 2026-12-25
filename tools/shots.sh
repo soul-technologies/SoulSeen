@@ -205,16 +205,50 @@ adb shell am start -a android.intent.action.VIEW -d "soulseen://tab/statuses" -n
 sleep 3
 adb shell am start -a android.intent.action.VIEW -d "soulseen://debug/pick" -n "$ACT" >/dev/null 2>&1
 sleep 5
-adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
-adb shell cat /sdcard/ui.xml > "$OUT/picker.xml" 2>/dev/null || true
+dump_ui() {
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  adb shell cat /sdcard/ui.xml > "$OUT/picker-$1.xml" 2>/dev/null || true
+  grep -o 'text="[^"]*"' "$OUT/picker-$1.xml" 2>/dev/null | sed 's/text=//' | tr '\n' ' ' | cut -c1-400
+  echo
+}
+MODEL=$(adb shell getprop ro.product.model | tr -d '\r')
+echo "device name: $MODEL"
+echo "picker step 0: $(dump_ui 0)"
+tap_text "show roots" || tap_text "more options" || true
+sleep 2
+echo "picker step 1: $(dump_ui 1)"
+tap_text "$MODEL" || tap_text "internal storage" || true
+sleep 2
+echo "picker step 2: $(dump_ui 2)"
+# The folder his phone actually uses, walked the way he would walk it.
+tap_text "Android" || true
+sleep 2
+echo "picker step 3: $(dump_ui 3)"
+tap_text "media" || true
+sleep 2
+tap_text "com.whatsapp" || true
+sleep 2
+tap_text "WhatsApp" || true
+sleep 2
+tap_text "Media" || true
+sleep 2
+if [ -z "$(python3 tools/tap.py 'use this folder' "$OUT/picker-3.xml" 2>/dev/null)" ]; then
+  # fall back to the older WhatsApp folder at the top of the phone's storage
+  tap_text "show roots" || true
+  sleep 1
+  tap_text "$MODEL" || true
+  sleep 2
+  tap_text "WhatsApp" || true
+  sleep 2
+fi
+echo "picker step 3: $(dump_ui 3)"
 tap_text "use this folder" || tap_text "select this folder" || true
 sleep 3
-adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
-adb shell cat /sdcard/ui.xml > "$OUT/picker2.xml" 2>/dev/null || true
+echo "picker step 4: $(dump_ui 4)"
 tap_text "allow" || true
 sleep 4
 adb logcat -d > "$OUT/logcat.txt" 2>/dev/null || true
-grep -E "SEEN statuses=|SEEN folder path=the folder you chose" "$OUT/logcat.txt" | tail -4 || true
+grep -E "SEEN statuses=|SEEN folder path=the folder you chose" "$OUT/logcat.txt" | tail -3 || true
 
 # Every item must really open: photos decode, videos have a readable stream.
 adb shell am start -a android.intent.action.VIEW -d "soulseen://debug/probe" -n "$ACT" >/dev/null 2>&1 || true
