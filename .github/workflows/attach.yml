@@ -1,0 +1,33 @@
+name: Attach APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      apk_url:
+        description: Public URL of the signed APK
+        required: true
+      asset_name:
+        description: Asset file name
+        required: true
+        default: SoulSeen-1.0.0.apk
+
+permissions:
+  contents: write
+
+jobs:
+  attach:
+    name: Put the signed APK on the release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Fetch the signed APK
+        run: |
+          mkdir -p out
+          curl -fsSL -o "out/${{ inputs.asset_name }}" "${{ inputs.apk_url }}"
+          ls -l out
+          sha256sum out/*
+      - name: Attach it to the release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.0
+          files: out/${{ inputs.asset_name }}
