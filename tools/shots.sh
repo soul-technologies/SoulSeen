@@ -136,53 +136,6 @@ adb shell am start -a android.intent.action.VIEW -d "soulseen://tab/facebook" -n
 sleep 4
 adb exec-out screencap -p > "$OUT/$API-08-facebook.png"
 
-adb logcat -d > "$OUT/logcat.txt" 2>/dev/null || true
-
-check() {
-  if grep -q "$1" "$OUT/logcat.txt"; then
-    echo "ok: $2"
-  else
-    echo "FAIL: $2"
-    fail=1
-  fi
-}
-check "SEEN main start" "the app started"
-if grep -q "SEEN listener connected" "$OUT/logcat.txt"; then
-  echo "ok: the notification listener connected"
-elif grep -q "SEEN listener rebound" "$OUT/logcat.txt"; then
-  echo "ok: the notification listener connected (logged as rebound on this Android version)"
-else
-  echo "note: this Android version did not grant the listener in the test run; reported, not counted"
-fi
-# A notification posted by the emulator shell does not always reach a listener, so
-# this one is reported, not counted: message capture is proven on the real phone.
-echo "shell-posted notifications still in the shade: $(adb shell dumpsys notification --noredact 2>/dev/null | grep -c 'pkg=com.android.shell' || true)"
-if grep -q "SEEN captured pkg=com.android.shell" "$OUT/logcat.txt"; then
-  echo "ok: a real notification was captured and stored"
-else
-  echo "note: this emulator did not hand the shell notification to the listener; not counted as a failure"
-fi
-echo "=== why anything was skipped ==="
-grep "SEEN skip" "$OUT/logcat.txt" | tail -8 || true
-
-if [ "$API" = "29" ]; then
-  check "SEEN statuses=5" "all five status files were found"
-  PICKED=$(grep "SEEN folder path=the folder you chose" "$OUT/logcat.txt" | tail -1 | grep -o 'n=[0-9]*' | head -1 | cut -d= -f2)
-  if [ "${PICKED:-0}" -gt 0 ]; then
-    echo "ok: the folder he picked gave $PICKED files"
-  else
-    echo "FAIL: the folder he picked gave nothing"
-    fail=1
-  fi
-  if grep -q "source=auto+saf" "$OUT/logcat.txt"; then
-    echo "ok: the picked folder was merged into the list"
-  else
-    echo "note: the picked folder did not change the source line this time"
-  fi
-else
-  echo "note: the exact count is only required on API 29, where legacy storage exists"
-fi
-
 tap_text() {
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
   adb shell cat /sdcard/ui.xml > /tmp/ui.xml 2>/dev/null
@@ -244,6 +197,53 @@ tap_text "allow" || true
 sleep 4
 adb logcat -d > "$OUT/logcat.txt" 2>/dev/null || true
 grep -E "SEEN statuses=|SEEN folder path=the folder you chose" "$OUT/logcat.txt" | tail -3 || true
+
+adb logcat -d > "$OUT/logcat.txt" 2>/dev/null || true
+
+check() {
+  if grep -q "$1" "$OUT/logcat.txt"; then
+    echo "ok: $2"
+  else
+    echo "FAIL: $2"
+    fail=1
+  fi
+}
+check "SEEN main start" "the app started"
+if grep -q "SEEN listener connected" "$OUT/logcat.txt"; then
+  echo "ok: the notification listener connected"
+elif grep -q "SEEN listener rebound" "$OUT/logcat.txt"; then
+  echo "ok: the notification listener connected (logged as rebound on this Android version)"
+else
+  echo "note: this Android version did not grant the listener in the test run; reported, not counted"
+fi
+# A notification posted by the emulator shell does not always reach a listener, so
+# this one is reported, not counted: message capture is proven on the real phone.
+echo "shell-posted notifications still in the shade: $(adb shell dumpsys notification --noredact 2>/dev/null | grep -c 'pkg=com.android.shell' || true)"
+if grep -q "SEEN captured pkg=com.android.shell" "$OUT/logcat.txt"; then
+  echo "ok: a real notification was captured and stored"
+else
+  echo "note: this emulator did not hand the shell notification to the listener; not counted as a failure"
+fi
+echo "=== why anything was skipped ==="
+grep "SEEN skip" "$OUT/logcat.txt" | tail -8 || true
+
+if [ "$API" = "29" ]; then
+  check "SEEN statuses=5" "all five status files were found"
+  PICKED=$(grep "SEEN folder path=the folder you chose" "$OUT/logcat.txt" | tail -1 | grep -o 'n=[0-9]*' | head -1 | cut -d= -f2)
+  if [ "${PICKED:-0}" -gt 0 ]; then
+    echo "ok: the folder he picked gave $PICKED files"
+  else
+    echo "FAIL: the folder he picked gave nothing"
+    fail=1
+  fi
+  if grep -q "source=auto+saf" "$OUT/logcat.txt"; then
+    echo "ok: the picked folder was merged into the list"
+  else
+    echo "note: the picked folder did not change the source line this time"
+  fi
+else
+  echo "note: the exact count is only required on API 29, where legacy storage exists"
+fi
 
 # Every item must really open: photos decode, videos have a readable stream.
 adb shell am start -a android.intent.action.VIEW -d "soulseen://debug/probe" -n "$ACT" >/dev/null 2>&1 || true
