@@ -36,9 +36,10 @@ class MainActivity : Activity() {
     private lateinit var messages: MessagesTab
     private lateinit var statuses: StatusesTab
     private lateinit var settings: SettingsTab
-    private val built = arrayOfNulls<View>(3)
-    private val icons = arrayOfNulls<ImageView>(3)
-    private val labels = arrayOfNulls<TextView>(3)
+    private lateinit var fb: FbTab
+    private val built = arrayOfNulls<View>(4)
+    private val icons = arrayOfNulls<ImageView>(4)
+    private val labels = arrayOfNulls<TextView>(4)
     private var current = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -64,6 +65,7 @@ class MainActivity : Activity() {
         messages = MessagesTab(this)
         statuses = StatusesTab(this)
         settings = SettingsTab(this)
+        fb = FbTab(this)
         buildTabBar()
         show(0)
         handle(intent)
@@ -122,8 +124,8 @@ class MainActivity : Activity() {
     }
 
     private fun buildTabBar() {
-        val iconsRes = intArrayOf(R.drawable.ic_chat, R.drawable.ic_eye, R.drawable.ic_gear)
-        val labelsRes = intArrayOf(R.string.tab_messages, R.string.tab_statuses, R.string.tab_settings)
+        val iconsRes = intArrayOf(R.drawable.ic_chat, R.drawable.ic_eye, R.drawable.ic_play, R.drawable.ic_gear)
+        val labelsRes = intArrayOf(R.string.tab_messages, R.string.tab_statuses, R.string.tab_facebook, R.string.tab_settings)
         for (index in iconsRes.indices) {
             val item = LinearLayout(this)
             item.orientation = LinearLayout.VERTICAL
@@ -147,6 +149,7 @@ class MainActivity : Activity() {
             built[index] = when (index) {
                 0 -> messages.view()
                 1 -> statuses.view()
+                2 -> fb.view()
                 else -> settings.view()
             }
         }
@@ -158,18 +161,30 @@ class MainActivity : Activity() {
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
         )
-        for (i in 0..2) {
+        for (i in 0..3) {
             icons[i]?.setColorFilter(if (i == index) Ui.ACCENT else Ui.MUT)
             labels[i]?.setTextColor(if (i == index) Ui.ACCENT else Ui.MUT)
         }
         when (index) {
             0 -> messages.refresh()
             1 -> statuses.refresh()
+            2 -> fb.refresh()
             else -> settings.refresh()
         }
     }
 
     private fun handle(intent: Intent?) {
+        if (intent != null && intent.action == Intent.ACTION_SEND) {
+            val shared = intent.getStringExtra(Intent.EXTRA_TEXT)
+            if (shared != null) {
+                val url = shared.trim().split(" ").firstOrNull { FbVideo.isFacebook(it) } ?: shared.trim()
+                if (FbVideo.isFacebook(url)) {
+                    show(2)
+                    fb.prefill(url)
+                    return
+                }
+            }
+        }
         val data = intent?.data ?: return
         if (data.scheme != "soulseen") return
         intent.data = null

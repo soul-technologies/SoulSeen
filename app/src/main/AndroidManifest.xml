@@ -4,6 +4,9 @@
 
     <!-- No INTERNET permission on purpose: this app cannot reach the network at all. -->
 
+    <!-- Internet is used for one thing only: fetching a public Facebook video he asks for. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <!-- Statuses live in WhatsApp's own folder on the phone. -->
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
     <uses-permission
@@ -39,6 +42,11 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="soulseen" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
 

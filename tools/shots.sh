@@ -9,6 +9,9 @@ mkdir -p "$OUT"
 REL=com.soultechnologies.soulseen
 DBG=com.soultechnologies.soulseen.debug
 COMP="$DBG/com.soultechnologies.soulseen.ListenerService"
+# The debug build has its own application id, so the class must be spelled out in full:
+# "$DBG/.MainActivity" would point at a class that does not exist.
+ACT="$DBG/com.soultechnologies.soulseen.MainActivity"
 fail=0
 
 adb wait-for-device
@@ -74,11 +77,14 @@ adb push tools/samples/status-2.jpg /sdcard/WhatsApp/Media/.Statuses/seen-2.jpg 
 adb push tools/samples/status-3.mp4 /sdcard/WhatsApp/Media/.Statuses/seen-3.mp4 >/dev/null || true
 adb push tools/samples/status-4.jpg /sdcard/WhatsApp/Media/.Statuses/seen-4.jpg >/dev/null || true
 adb push tools/samples/status-5.mp4 /sdcard/WhatsApp/Media/.Statuses/seen-5.mp4 >/dev/null || true
+echo "=== what is in the statuses folder on this emulator ==="
+adb shell ls -la /sdcard/WhatsApp/Media/.Statuses 2>&1 | tail -12
 
 adb logcat -c >/dev/null 2>&1 || true
 
 # Let the debug build accept the shell's notifications, then post real ones.
-adb shell am start -a android.intent.action.VIEW -d "soulseen://debug/enable?pkg=com.android.shell" -n "$DBG/.MainActivity" >/dev/null 2>&1 || true
+echo "launching the app: $ACT"
+adb shell am start -a android.intent.action.VIEW -d "soulseen://debug/enable?pkg=com.android.shell" -n "$ACT" 2>&1 | tail -3
 sleep 4
 for i in $(seq 1 20); do
   if adb logcat -d | grep -q "SEEN listener connected"; then break; fi
@@ -92,32 +98,32 @@ sleep 2
 adb shell cmd notification post --tag seen3 -t "محمد فتحي" "الملف وصل، شكراً يا صاحبي" >/dev/null 2>&1 || echo "warn: notification 3 not posted"
 sleep 3
 
-adb shell am start -n "$DBG/.MainActivity" >/dev/null 2>&1
+adb shell am start -n "$ACT" >/dev/null 2>&1
 sleep 6
 adb exec-out screencap -p > "$OUT/$API-01-messages.png"
 
-adb shell am start -a android.intent.action.VIEW -d "soulseen://tab/statuses" -n "$DBG/.MainActivity" >/dev/null 2>&1
+adb shell am start -a android.intent.action.VIEW -d "soulseen://tab/statuses" -n "$ACT" >/dev/null 2>&1
 sleep 5
 adb exec-out screencap -p > "$OUT/$API-02-statuses.png"
 
-adb shell am start -a android.intent.action.VIEW -d "soulseen://view?i=0" -n "$DBG/.MainActivity" >/dev/null 2>&1
+adb shell am start -a android.intent.action.VIEW -d "soulseen://view?i=0" -n "$ACT" >/dev/null 2>&1
 sleep 5
 adb exec-out screencap -p > "$OUT/$API-03-viewer.png"
 
-adb shell am start -a android.intent.action.VIEW -d "soulseen://chat?id=1" -n "$DBG/.MainActivity" >/dev/null 2>&1
+adb shell am start -a android.intent.action.VIEW -d "soulseen://chat?id=1" -n "$ACT" >/dev/null 2>&1
 sleep 4
 adb exec-out screencap -p > "$OUT/$API-04-chat.png"
 
-adb shell am start -a android.intent.action.VIEW -d "soulseen://tab/settings" -n "$DBG/.MainActivity" >/dev/null 2>&1
+adb shell am start -a android.intent.action.VIEW -d "soulseen://tab/settings" -n "$ACT" >/dev/null 2>&1
 sleep 4
 adb exec-out screencap -p > "$OUT/$API-05-settings.png"
 
-adb shell am start -a android.intent.action.VIEW -d "soulseen://debug/lang?tag=ar" -n "$DBG/.MainActivity" >/dev/null 2>&1
+adb shell am start -a android.intent.action.VIEW -d "soulseen://debug/lang?tag=ar" -n "$ACT" >/dev/null 2>&1
 sleep 3
-adb shell am start -n "$DBG/.MainActivity" >/dev/null 2>&1
+adb shell am start -n "$ACT" >/dev/null 2>&1
 sleep 4
 adb exec-out screencap -p > "$OUT/$API-06-arabic-messages.png"
-adb shell am start -a android.intent.action.VIEW -d "soulseen://tab/statuses" -n "$DBG/.MainActivity" >/dev/null 2>&1
+adb shell am start -a android.intent.action.VIEW -d "soulseen://tab/statuses" -n "$ACT" >/dev/null 2>&1
 sleep 4
 adb exec-out screencap -p > "$OUT/$API-07-arabic-statuses.png"
 
@@ -144,9 +150,15 @@ else
 fi
 
 # Every item must really open: photos decode, videos have a readable stream.
-adb shell am start -a android.intent.action.VIEW -d "soulseen://debug/probe" -n "$DBG/.MainActivity" >/dev/null 2>&1 || true
-sleep 8
-adb logcat -d > "$OUT/logcat.txt" 2>/dev/null || true
+adb shell am start -a android.intent.action.VIEW -d "soulseen://debug/probe" -n "$ACT" >/dev/null 2>&1 || true
+for i in $(seq 1 30); do
+  adb logcat -d > "$OUT/logcat.txt" 2>/dev/null || true
+  if grep -q "SEEN probe done" "$OUT/logcat.txt"; then break; fi
+  sleep 1
+done
+echo "=== the folder scan, as the app saw it ==="
+grep "SEEN folder path=" "$OUT/logcat.txt" | tail -20 || true
+grep "SEEN statuses=" "$OUT/logcat.txt" | tail -5 || true
 if grep -q "SEEN probe done" "$OUT/logcat.txt"; then
   echo "ok: every status was opened and checked"
 else
@@ -171,6 +183,8 @@ if ! adb shell pidof "$DBG" >/dev/null 2>&1; then
 fi
 
 echo "=== what the app logged ==="
-grep "SoulSeen" "$OUT/logcat.txt" | tail -20 || true
+grep "SoulSeen" "$OUT/logcat.txt" | tail -30 || true
+echo "=== every SEEN line ==="
+grep "SEEN " "$OUT/logcat.txt" | tail -60 || true
 md5sum "$OUT"/*.png 2>/dev/null || true
 exit $fail

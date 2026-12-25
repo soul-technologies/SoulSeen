@@ -107,4 +107,19 @@
     <string name="lang_ar">العربية</string>
     <string name="lang_en">English</string>
     <string name="settings_lang_body">Pick the app language. Same as the phone follows the device.</string>
+    <string name="tab_facebook">Facebook</string>
+    <string name="fb_title">Facebook videos</string>
+    <string name="fb_sub">Public videos, no login</string>
+    <string name="fb_note_title">What this does</string>
+    <string name="fb_note_body">The app reads the video address from the Facebook page itself, the way a browser does. No login, no cookies, no account. A private or login-only video gets one plain line saying it is not available; it will not try.</string>
+    <string name="fb_hint">Paste the video link</string>
+    <string name="fb_fetch">Fetch the video</string>
+    <string name="fb_download">Download</string>
+    <string name="fb_saved">Saved to the gallery</string>
+    <string name="fb_save_failed">Download failed</string>
+    <string name="fb_working">Fetching the video…</string>
+    <string name="fb_need_link">Paste a link first</string>
+    <string name="fb_failed_reason">Cannot do it:</string>
+    <string name="fb_quality_hd">High quality</string>
+    <string name="fb_quality_sd">Standard quality</string>
 </resources>
