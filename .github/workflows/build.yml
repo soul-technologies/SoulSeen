@@ -25,7 +25,7 @@ permissions:
   contents: write
 
 env:
-  VER: 1.1.0
+  VER: 1.1.1
 
 jobs:
   build:
@@ -88,7 +88,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ inputs.tag }}
-          files: out/SoulSeen-1.1.0-unsigned.apk
+          files: out/SoulSeen-1.1.1-unsigned.apk
 
   phone:
     name: SoulSeen on Android API ${{ matrix.api }}
