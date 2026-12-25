@@ -269,9 +269,15 @@ fi
 grep "SEEN open ok" "$OUT/logcat.txt" | head -6 || true
 
 if grep -q "FATAL EXCEPTION" "$OUT/logcat.txt"; then
-  echo "FAIL: the app crashed"
-  grep -A20 "FATAL EXCEPTION" "$OUT/logcat.txt" | head -30
-  fail=1
+  # Only a crash in our own app counts. The uiautomator dump tool crashes on its
+  # own on some Android versions, and that is the test's problem, not the app's.
+  if grep -A6 "FATAL EXCEPTION" "$OUT/logcat.txt" | grep -q "soultechnologies"; then
+    echo "FAIL: the app crashed"
+    grep -A20 "FATAL EXCEPTION" "$OUT/logcat.txt" | head -30
+    fail=1
+  else
+    echo "note: something other than the app crashed during the run (the screen dump tool); not counted"
+  fi
 fi
 if ! adb shell pidof "$DBG" >/dev/null 2>&1; then
   echo "FAIL: the app is not running"
