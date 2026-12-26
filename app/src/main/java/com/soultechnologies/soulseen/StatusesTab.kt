@@ -84,6 +84,10 @@ class StatusesTab(private val a: MainActivity) {
         val whyBodyLp = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         whyBodyLp.topMargin = Ui.dp(a, 5)
         note.addView(whyBody, whyBodyLp)
+        val trade = Ui.text(a, a.getString(R.string.statuses_receipts_trade), 12f, 0xFFFFC46B.toInt())
+        val tradeLp = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        tradeLp.topMargin = Ui.dp(a, 6)
+        note.addView(trade, tradeLp)
 
         val limitTitle = Ui.text(a, a.getString(R.string.statuses_limit_title), 13f, 0xFFFFC46B.toInt(), true)
         val limitTitleLp = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)

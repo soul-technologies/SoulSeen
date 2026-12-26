@@ -242,6 +242,20 @@ class SettingsTab(private val a: MainActivity) {
         versionLp.topMargin = Ui.dp(a, 4)
         about.addView(version, versionLp)
 
+        // The page the read-receipts line on the statuses card comes from.
+        val receipts = Ui.text(a, a.getString(R.string.settings_receipts_link), 12f, Ui.ACCENT)
+        receipts.isClickable = true
+        receipts.setOnClickListener {
+            try {
+                a.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://faq.whatsapp.com/665923838265756/")))
+            } catch (t: Throwable) {
+                Toast.makeText(a, a.getString(R.string.statuses_pick_failed), Toast.LENGTH_SHORT).show()
+            }
+        }
+        val receiptsLp = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        receiptsLp.topMargin = Ui.dp(a, 10)
+        about.addView(receipts, receiptsLp)
+
         updateLines()
     }
 
