@@ -15,13 +15,14 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ListView
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 
 /** The statuses tab: what WhatsApp already saved on this phone. */
 class StatusesTab(private val a: MainActivity) {
 
-    private lateinit var list: ListView
+    private lateinit var rows: LinearLayout
     private lateinit var empty: LinearLayout
     private lateinit var subtitle: TextView
     private lateinit var sourceLine: TextView
@@ -128,28 +129,18 @@ class StatusesTab(private val a: MainActivity) {
         buttonsWrap.bottomMargin = Ui.dp(a, 6)
         root.addView(buttons, buttonsWrap)
 
-        val stack = FrameLayout(a)
-        list = ListView(a)
-        list.divider = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
-        list.dividerHeight = Ui.dp(a, 8)
-        list.clipToPadding = false
-        stack.addView(
-            list,
-            FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-        )
+        // One page, one scroll: the explanation and the statuses are in the same
+        // column, so he scrolls the page instead of a small box at the bottom.
+        rows = LinearLayout(a)
+        rows.orientation = LinearLayout.VERTICAL
+        root.addView(rows, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         empty = emptyState()
-        stack.addView(
-            empty,
-            FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-        )
-        root.addView(stack, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-        return root
+        root.addView(empty, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val scroll = ScrollView(a)
+        scroll.setBackgroundColor(Ui.BG)
+        scroll.addView(root, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        return scroll
     }
 
     private fun emptyState(): LinearLayout {
@@ -177,7 +168,7 @@ class StatusesTab(private val a: MainActivity) {
      * on the very first run when there is nothing to show yet.
      */
     fun refresh() {
-        if (!::list.isInitialized) return
+        if (!::rows.isInitialized) return
         val cached = StatusCache.get(a)
         if (cached != null) {
             android.util.Log.i(App.TAG, "SEEN cache shown n=" + cached.items.size)
@@ -187,8 +178,22 @@ class StatusesTab(private val a: MainActivity) {
         }
     }
 
+    /** Builds the status rows into the page's own column, a few at a time is not needed: the list is small. */
+    private fun fillRows() {
+        if (!::rows.isInitialized) return
+        rows.removeAllViews()
+        if (items.isEmpty()) return
+        val adapter = StatusAdapter(items)
+        for (position in items.indices) {
+            val row = adapter.getView(position, null, rows)
+            val lp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            lp.bottomMargin = Ui.dp(a, 8)
+            rows.addView(row, lp)
+        }
+    }
+
     private fun scan() {
-        if (!::list.isInitialized || busy) return
+        if (!::rows.isInitialized || busy) return
         busy = true
         subtitle.text = a.getString(R.string.statuses_scanning)
         StatusCache.scan(a) { result ->
@@ -211,7 +216,7 @@ class StatusesTab(private val a: MainActivity) {
             "saf" -> a.getString(R.string.settings_storage_saf)
             else -> a.getString(R.string.settings_storage_none)
         }
-        list.adapter = StatusAdapter(items)
+        fillRows()
         empty.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
         fillDiagnostics(result)
     }
