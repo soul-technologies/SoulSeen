@@ -131,4 +131,14 @@
     <string name="statuses_why_body">What decides whether the person sees that you watched is WhatsApp\'s own read-receipts setting: with it off, they are not told, and that covers both messages and statuses. What decides whether a status reaches the phone while you browse is WhatsApp\'s media auto-download setting: with photos and video allowed, statuses arrive as you browse, and the app can then show and save them.</string>
     <string name="statuses_limit_title">The limit no app can pass</string>
     <string name="statuses_limit_body">The app shows only what WhatsApp has already put on the phone. No app of this kind can show a status WhatsApp has not downloaded. There is another route through unofficial WhatsApp clients that can see more, but it puts your account at risk of a ban; we do not recommend it and we have not built it.</string>
+    <string name="statuses_scanning">Looking through the folders...</string>
+    <string name="statuses_scan_failed">The scan did not finish. Try again.</string>
+    <string name="settings_storage_scanning">Scanning...</string>
+    <string name="diag_folders">Inside the folder: %1$s</string>
+    <string name="problem_title">Last problem</string>
+    <string name="problem_none">Nothing has gone wrong yet.</string>
+    <string name="problem_share">Share the report</string>
+    <string name="problem_clear">Clear the report</string>
+    <string name="problem_dialog_title">The app stopped last time</string>
+    <string name="problem_ok">OK</string>
 </resources>

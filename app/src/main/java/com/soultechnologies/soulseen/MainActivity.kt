@@ -70,11 +70,21 @@ class MainActivity : Activity() {
         show(0)
         handle(intent)
         askStorage()
+        // If the app went down last time, say so on the first screen instead of
+        // leaving him with nothing.
+        Diag.showIfAny(this)
     }
 
     override fun onResume() {
         super.onResume()
         if (::messages.isInitialized) show(current)
+    }
+
+    override fun onDestroy() {
+        // A clean close leaves no marker, which is how the next start knows the
+        // difference between "he closed it" and "it went away".
+        if (isFinishing) Diag.clean(this)
+        super.onDestroy()
     }
 
     override fun onNewIntent(intent: Intent?) {
@@ -165,6 +175,14 @@ class MainActivity : Activity() {
             icons[i]?.setColorFilter(if (i == index) Ui.ACCENT else Ui.MUT)
             labels[i]?.setTextColor(if (i == index) Ui.ACCENT else Ui.MUT)
         }
+        Diag.screen(
+            when (index) {
+                0 -> getString(R.string.tab_messages)
+                1 -> getString(R.string.tab_statuses)
+                2 -> getString(R.string.tab_facebook)
+                else -> getString(R.string.tab_settings)
+            }
+        )
         when (index) {
             0 -> messages.refresh()
             1 -> statuses.refresh()
@@ -225,9 +243,9 @@ class MainActivity : Activity() {
             }
             "clear" -> Db.get(this).deleteAll()
             "probe" -> {
-                val items = Statuses.scan(this).items
                 val ctx = applicationContext
                 Thread {
+                    val items = Statuses.scan(ctx).items
                     for (item in items) {
                         val problem = Statuses.probe(ctx, item)
                         if (problem == null) {
@@ -297,6 +315,15 @@ class MainActivity : Activity() {
                     for (check in all.checks) {
                         android.util.Log.i(App.TAG, "SEEN folder path=" + check.path + " n=" + check.files + " note=" + check.note)
                     }
+                }.start()
+                return
+            }
+            "crash" -> {
+                // Used by the test run: crashes the app on purpose, off the main thread,
+                // so the record it writes and the screen that shows it are proven for real.
+                Thread {
+                    Thread.sleep(300L)
+                    throw RuntimeException("SoulSeen test crash")
                 }.start()
                 return
             }

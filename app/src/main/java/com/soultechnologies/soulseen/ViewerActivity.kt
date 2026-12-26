@@ -36,17 +36,29 @@ class ViewerActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        items = Statuses.scan(this).items
-        val wanted = intent.getStringExtra("uri")
-        index = 0
-        if (wanted != null) {
-            val at = items.indexOfFirst { it.uri == wanted }
-            if (at >= 0) index = at
-        } else {
-            index = intent.getIntExtra("i", 0)
+        // The list he tapped came from the last scan, so opening one never walks the
+        // folders again. If there is no scan yet, it is read in the background.
+        items = StatusCache.get(this)?.items ?: emptyList()
+        index = pickIndex()
+        if (items.isEmpty()) {
+            val ctx = applicationContext
+            Thread {
+                val scanned = try {
+                    Statuses.scan(ctx).items
+                } catch (t: Throwable) {
+                    emptyList()
+                }
+                if (scanned.isNotEmpty()) {
+                    runOnUiThread {
+                        if (items.isEmpty()) {
+                            items = scanned
+                            index = pickIndex()
+                            show()
+                        }
+                    }
+                }
+            }.start()
         }
-        if (index < 0) index = 0
-        if (items.isNotEmpty() && index > items.size - 1) index = items.size - 1
 
         val root = FrameLayout(this)
         root.setBackgroundColor(0xFF000000.toInt())
@@ -74,6 +86,14 @@ class ViewerActivity : Activity() {
     override fun onDestroy() {
         super.onDestroy()
         video?.stopPlayback()
+    }
+
+    private fun pickIndex(): Int {
+        val wanted = intent.getStringExtra("uri")
+        var at = if (wanted != null) items.indexOfFirst { it.uri == wanted } else intent.getIntExtra("i", 0)
+        if (at < 0) at = 0
+        if (items.isNotEmpty() && at > items.size - 1) at = items.size - 1
+        return at
     }
 
     private fun topBar(): View {

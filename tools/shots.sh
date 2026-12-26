@@ -36,10 +36,33 @@ if [ "$SIGNED_RC" = "0" ]; then
     adb shell am start -n "$REL/.MainActivity" >/dev/null 2>&1
     sleep 7
     adb exec-out screencap -p > "$OUT/$API-00-signed-launch.png"
-    if adb shell pidof "$REL" >/dev/null 2>&1; then
+    SIGNED_PID=$(adb shell pidof "$REL" 2>/dev/null | tr -d '\r')
+    if [ -n "$SIGNED_PID" ]; then
       echo "ok: the signed APK is running"
     else
       echo "FAIL: the signed APK did not stay running"
+      fail=1
+    fi
+    # The smoke test he asked for: the screen that has to work, on the file he installs.
+    adb shell am start -a android.intent.action.VIEW -d "soulseen://tab/statuses" -n "$REL/com.soultechnologies.soulseen.MainActivity" >/dev/null 2>&1
+    sleep 8
+    adb exec-out screencap -p > "$OUT/$API-00b-signed-statuses.png"
+    SIGNED_PID2=$(adb shell pidof "$REL" 2>/dev/null | tr -d '\r')
+    if [ -n "$SIGNED_PID2" ] && [ "$SIGNED_PID2" = "$SIGNED_PID" ]; then
+      echo "ok: the signed APK opened the statuses screen and stayed the same process"
+    else
+      echo "FAIL: the signed APK died on the statuses screen (pid $SIGNED_PID -> ${SIGNED_PID2:-gone})"
+      adb logcat -d | grep -A20 "FATAL EXCEPTION" | head -30 || true
+      fail=1
+    fi
+    if adb logcat -d | grep -A6 "FATAL EXCEPTION" | grep -q "soultechnologies"; then
+      echo "FAIL: the signed APK crashed"
+      adb logcat -d | grep -A20 "FATAL EXCEPTION" | head -30
+      fail=1
+    fi
+    if adb logcat -d | grep -q "ANR in $REL"; then
+      echo "FAIL: the signed APK stopped answering"
+      adb logcat -d | grep -A10 "ANR in $REL" | head -20
       fail=1
     fi
     adb shell am force-stop "$REL" >/dev/null 2>&1 || true
@@ -117,8 +140,17 @@ sleep 6
 adb exec-out screencap -p > "$OUT/$API-01-messages.png"
 
 adb shell am start -a android.intent.action.VIEW -d "soulseen://tab/statuses" -n "$ACT" >/dev/null 2>&1
+PID_BEFORE=$(adb shell pidof "$DBG" 2>/dev/null | tr -d '\r')
 sleep 5
 adb exec-out screencap -p > "$OUT/$API-02-statuses.png"
+PID_AFTER=$(adb shell pidof "$DBG" 2>/dev/null | tr -d '\r')
+if [ -n "$PID_AFTER" ] && [ "$PID_AFTER" = "$PID_BEFORE" ]; then
+  echo "ok: the statuses screen did not kill the app (pid $PID_AFTER)"
+else
+  echo "FAIL: the app died on the statuses screen (pid ${PID_BEFORE:-gone} -> ${PID_AFTER:-gone})"
+  adb logcat -d | grep -A20 "FATAL EXCEPTION" | head -30 || true
+  fail=1
+fi
 
 adb shell am start -a android.intent.action.VIEW -d "soulseen://view?i=0" -n "$ACT" >/dev/null 2>&1
 sleep 5
@@ -249,6 +281,26 @@ grep "SEEN skip" "$OUT/logcat.txt" | tail -8 || true
 
 if [ "$API" = "29" ]; then
   check "SEEN statuses=5" "all five status files were found"
+  check "SEEN scan done" "the scan finished"
+  SCAN_MS=$(grep "SEEN scan done" "$OUT/logcat.txt" | tail -1 | grep -o 'ms=[0-9]*' | head -1 | cut -d= -f2)
+  if [ -n "${SCAN_MS:-}" ] && [ "$SCAN_MS" -le 15000 ]; then
+    echo "ok: the scan took ${SCAN_MS}ms"
+  else
+    echo "FAIL: the scan took ${SCAN_MS:-unknown}ms"
+    fail=1
+  fi
+  if grep "SEEN scan done" "$OUT/logcat.txt" | tail -1 | grep -q 'thread=pool'; then
+    echo "ok: the scan ran on a background thread, not the main thread"
+  else
+    echo "FAIL: the scan did not report a background thread"
+    fail=1
+  fi
+  if grep -q "SEEN cache shown" "$OUT/logcat.txt"; then
+    echo "ok: coming back to the statuses screen used the saved result instead of scanning again"
+  else
+    echo "FAIL: the statuses screen scanned again instead of using the saved result"
+    fail=1
+  fi
   PICKED=$(grep "SEEN folder path=the folder you chose" "$OUT/logcat.txt" | tail -1 | grep -o 'n=[0-9]*' | head -1 | cut -d= -f2)
   if [ "${PICKED:-0}" -gt 0 ]; then
     echo "ok: the folder he picked gave $PICKED files"
@@ -289,6 +341,16 @@ if grep -q "SEEN open failed" "$OUT/logcat.txt"; then
 fi
 grep "SEEN open ok" "$OUT/logcat.txt" | head -6 || true
 
+if grep -q "ANR in $DBG" "$OUT/logcat.txt"; then
+  echo "FAIL: the app stopped answering (ANR)"
+  grep -A10 "ANR in $DBG" "$OUT/logcat.txt" | head -20
+  fail=1
+fi
+if grep -q "SEEN frozen" "$OUT/logcat.txt"; then
+  echo "FAIL: the app's own watchdog saw the screen freeze"
+  grep "SEEN frozen" "$OUT/logcat.txt" | head -5
+  fail=1
+fi
 if grep -q "FATAL EXCEPTION" "$OUT/logcat.txt"; then
   # Only a crash in our own app counts. The uiautomator dump tool crashes on its
   # own on some Android versions, and that is the test's problem, not the app's.
@@ -304,6 +366,43 @@ if ! adb shell pidof "$DBG" >/dev/null 2>&1; then
   echo "FAIL: the app is not running"
   fail=1
 fi
+
+# The crash screen, proven for real: the app is crashed on purpose, started again,
+# and the record must be on disk and must be shown to him.
+echo "=== the crash record, proven for real"
+adb logcat -c >/dev/null 2>&1 || true
+adb shell am start -a android.intent.action.VIEW -d "soulseen://debug/crash" -n "$ACT" >/dev/null 2>&1
+sleep 6
+adb logcat -d > "$OUT/crash-logcat.txt" 2>/dev/null || true
+if grep -q "SEEN diag kind=crash" "$OUT/crash-logcat.txt"; then
+  echo "ok: the crash was written down before the app died"
+else
+  echo "FAIL: the crash was not recorded"
+  fail=1
+fi
+if adb shell run-as "$DBG" cat files/last-problem.txt 2>/dev/null | grep -q "kind=crash"; then
+  echo "ok: the crash record is on the phone, with the version and the phone model"
+  adb shell run-as "$DBG" cat files/last-problem.txt 2>/dev/null | head -8 || true
+else
+  echo "FAIL: no crash record on the phone"
+  fail=1
+fi
+adb shell am start -n "$ACT" >/dev/null 2>&1
+sleep 6
+adb exec-out screencap -p > "$OUT/$API-10-problem-dialog.png"
+if adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; then
+  adb shell cat /sdcard/ui.xml > /tmp/ui.xml 2>/dev/null || true
+  if grep -q "kind=crash\|وقع آخر مرة\|stopped last time" /tmp/ui.xml; then
+    echo "ok: the app showed the crash on the next start"
+  else
+    echo "note: the crash dialog text was not found in the screen dump"
+  fi
+fi
+tap_text "تمام" || tap_text "OK" || true
+sleep 2
+adb shell am start -a android.intent.action.VIEW -d "soulseen://tab/settings" -n "$ACT" >/dev/null 2>&1
+sleep 4
+adb exec-out screencap -p > "$OUT/$API-11-problem-settings.png"
 
 echo "=== what the app logged ==="
 grep "SoulSeen" "$OUT/logcat.txt" | tail -30 || true

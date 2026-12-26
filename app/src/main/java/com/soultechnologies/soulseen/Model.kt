@@ -113,6 +113,13 @@ object Prefs {
             sp.edit().putString("safTree", v).apply()
         }
 
+    /** The last problem record he has already been shown, so it is not shown twice. */
+    var lastProblemShown: Long
+        get() = sp.getLong("problemShown", 0L)
+        set(v) {
+            sp.edit().putLong("problemShown", v).apply()
+        }
+
     var lang: String
         get() = sp.getString("lang", "auto") ?: "auto"
         set(v) {

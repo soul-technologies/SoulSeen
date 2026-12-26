@@ -203,6 +203,33 @@ class SettingsTab(private val a: MainActivity) {
         wipeLp.topMargin = Ui.dp(a, 10)
         data.addView(wipe, wipeLp)
 
+        // Last problem: what the app wrote down when something went wrong.
+        val problem = section(a.getString(R.string.problem_title))
+        val record = Diag.last(a)
+        if (record == null) {
+            body(problem, a.getString(R.string.problem_none))
+        } else {
+            val shown = body(problem, record)
+            shown.textSize = 10f
+            shown.setTextIsSelectable(true)
+            val share = Ui.button(a, a.getString(R.string.problem_share), true)
+            share.setOnClickListener {
+                Diag.markSeen(a)
+                Diag.share(a, record)
+            }
+            val shareLp = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            shareLp.topMargin = Ui.dp(a, 10)
+            problem.addView(share, shareLp)
+            val clear = Ui.button(a, a.getString(R.string.problem_clear))
+            clear.setOnClickListener {
+                Diag.clear(a)
+                refresh()
+            }
+            val clearLp = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            clearLp.topMargin = Ui.dp(a, 6)
+            problem.addView(clear, clearLp)
+        }
+
         // About
         val about = section(a.getString(R.string.settings_about_title))
         body(about, a.getString(R.string.settings_about_body))
@@ -248,11 +275,22 @@ class SettingsTab(private val a: MainActivity) {
         } else {
             a.getString(R.string.settings_last_none)
         }
-        val scan = Statuses.scan(a)
-        storageLine.text = when (scan.source) {
-            "auto" -> a.getString(R.string.settings_storage_auto) + " \u2022 " + scan.items.size
-            "saf" -> a.getString(R.string.settings_storage_saf) + " \u2022 " + scan.items.size
-            else -> a.getString(R.string.settings_storage_none)
+        // Never a folder walk here: the last scan is shown, and a scan runs in the
+        // background only when the app has never scanned yet.
+        val cached = StatusCache.get(a)
+        if (cached == null) {
+            storageLine.text = a.getString(R.string.settings_storage_scanning)
+            if (!StatusCache.busy) {
+                StatusCache.scan(a) { result ->
+                    if (result != null && ::root.isInitialized) updateLines()
+                }
+            }
+        } else {
+            storageLine.text = when (cached.source) {
+                "auto" -> a.getString(R.string.settings_storage_auto) + " \u2022 " + cached.items.size
+                "saf" -> a.getString(R.string.settings_storage_saf) + " \u2022 " + cached.items.size
+                else -> a.getString(R.string.settings_storage_none)
+            }
         }
         val stats = Db.get(a).stats()
         dataLine.text = a.getString(R.string.settings_data_body, stats.first, stats.second)

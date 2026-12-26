@@ -69,7 +69,7 @@ object Statuses {
                 continue
             }
             val statusDirs = ArrayList<File>()
-            collectStatusDirs(base, 0, statusDirs)
+            collectStatusDirs(base, statusDirs)
             if (statusDirs.isEmpty()) checks.add(FolderCheck(root, 0, "no .Statuses folder inside"))
             for (dir in statusDirs) {
                 dirs++
@@ -77,16 +77,6 @@ object Statuses {
                 checks.add(FolderCheck(dir.absolutePath, files.size, if (files.isEmpty()) "empty" else "read"))
                 for (item in files) found[keyOf(item)] = item
             }
-        }
-
-        try {
-            val extra = fromMediaStore(c)
-            if (extra.isNotEmpty()) checks.add(FolderCheck("MediaStore", extra.size, "indexed by the phone"))
-            for (item in extra) {
-                if (!found.containsKey(keyOf(item))) found[keyOf(item)] = item
-            }
-        } catch (t: Throwable) {
-            Log.w(App.TAG, "SEEN mediastore failed", t)
         }
 
         // The folder he picked counts as well, even when the automatic scan already
@@ -110,18 +100,52 @@ object Statuses {
         return ScanResult(items, source, dirs, checks, blocked)
     }
 
-    /** Any folder whose name starts with .Statuses, at any depth under a WhatsApp media root. */
-    private fun collectStatusDirs(dir: File, depth: Int, out: MutableList<File>) {
-        if (depth > 4) return
-        val name = dir.name.lowercase()
-        if (name.startsWith(".statuses")) {
-            out.add(dir)
-            return
+    /** The folder names WhatsApp uses for the folders that can hold a .Statuses folder. */
+    private val CONTAINERS = setOf("whatsapp", "whatsapp business", "media")
+
+    /**
+     * The .Statuses folders under one root, found by reading folder names only.
+     *
+     * It never stats or decodes a media file, and it steps into no folder other than
+     * the few WhatsApp uses, so a phone with thousands of photos costs a handful of
+     * directory reads instead of a walk over the whole card.
+     */
+    private fun collectStatusDirs(base: File, out: MutableList<File>) {
+        val seen = HashSet<String>()
+        walkForStatuses(base, out, seen, 0)
+    }
+
+    private fun walkForStatuses(dir: File, out: MutableList<File>, seen: MutableSet<String>, depth: Int) {
+        if (depth > 3 || out.size >= 8 || seen.size >= 24) return
+        if (!seen.add(dir.absolutePath)) return
+        val names = try {
+            dir.list()
+        } catch (t: Throwable) {
+            null
+        } ?: return
+        for (name in names) {
+            if (!name.lowercase().startsWith(".statuses")) continue
+            val candidate = File(dir, name)
+            if (candidate.isDirectory) out.add(candidate)
         }
-        val children = dir.listFiles() ?: return
-        for (child in children) {
-            if (child.isDirectory) collectStatusDirs(child, depth + 1, out)
+        for (name in names) {
+            val lower = name.lowercase()
+            if (lower.startsWith(".statuses") || lower.startsWith(".thumbnails")) continue
+            if (!CONTAINERS.contains(lower)) continue
+            walkForStatuses(File(dir, name), out, seen, depth + 1)
         }
+    }
+
+    /**
+     * The folder names sitting directly inside a WhatsApp root. This is the one thing
+     * the diagnostics card needs when a status is missing: if the phone keeps its
+     * statuses somewhere else, its folders show up here and he can share that line.
+     */
+    fun topNames(path: String, max: Int = 10): List<String> = try {
+        val names = File(path).list()
+        if (names == null) emptyList() else names.sorted().take(max).toList()
+    } catch (t: Throwable) {
+        emptyList()
     }
 
     private fun listStatuses(dir: File): List<StatusItem> {
@@ -134,40 +158,6 @@ object Statuses {
             if (!video && !IMAGE_EXT.contains(ext)) continue
             if (f.length() <= 0L) continue
             out.add(StatusItem(f.name, Uri.fromFile(f).toString(), video, f.length(), f.lastModified()))
-        }
-        return out
-    }
-
-    private fun fromMediaStore(c: Context): List<StatusItem> {
-        val out = ArrayList<StatusItem>()
-        val projection = arrayOf(
-            MediaStore.MediaColumns.DATA,
-            MediaStore.MediaColumns.DISPLAY_NAME,
-            MediaStore.MediaColumns.SIZE,
-            MediaStore.MediaColumns.DATE_MODIFIED,
-            MediaStore.MediaColumns.MIME_TYPE
-        )
-        val selection = MediaStore.MediaColumns.DATA + " LIKE ? AND " + MediaStore.MediaColumns.DATA + " NOT LIKE ?"
-        c.contentResolver.query(
-            MediaStore.Files.getContentUri("external"),
-            projection,
-            selection,
-            arrayOf("%/.Statuses/%", "%/.thumbnails/%"),
-            null
-        )?.use { cur ->
-            while (cur.moveToNext()) {
-                val path = cur.getString(0) ?: continue
-                val mime = cur.getString(4) ?: ""
-                val name = cur.getString(1) ?: File(path).name
-                val size = cur.getLong(2)
-                val modified = cur.getLong(3) * 1000L
-                val video = mime.startsWith("video")
-                val image = mime.startsWith("image")
-                if (!video && !image) continue
-                val file = File(path)
-                if (!file.exists() || file.length() <= 0L) continue
-                out.add(StatusItem(name, Uri.fromFile(file).toString(), video, size, modified))
-            }
         }
         return out
     }

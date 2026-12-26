@@ -18,6 +18,9 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         Prefs.init(this)
+        // First, before any screen: a crash or a frozen screen must be written down
+        // even when the app never gets far enough to show anything.
+        Diag.install(this)
         Notifier.ensureChannel(this)
         Keep.schedule(this)
         Notifier.update(this)

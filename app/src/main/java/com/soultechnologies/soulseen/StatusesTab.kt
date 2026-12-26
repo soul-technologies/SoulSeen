@@ -28,6 +28,7 @@ class StatusesTab(private val a: MainActivity) {
     private lateinit var diag: LinearLayout
     private var items: List<StatusItem> = emptyList()
     private var source = "none"
+    private var busy = false
 
     fun view(): View {
         val root = LinearLayout(a)
@@ -170,14 +171,37 @@ class StatusesTab(private val a: MainActivity) {
         return box
     }
 
+    /**
+     * Called every time the tab is shown. It shows what the last scan found and does
+     * not walk the folders again: the folders are read only when he taps refresh, or
+     * on the very first run when there is nothing to show yet.
+     */
     fun refresh() {
         if (!::list.isInitialized) return
-        scan()
+        val cached = StatusCache.get(a)
+        if (cached != null) {
+            android.util.Log.i(App.TAG, "SEEN cache shown n=" + cached.items.size)
+            render(cached)
+        } else {
+            scan()
+        }
     }
 
     private fun scan() {
-        if (!::list.isInitialized) return
-        val result = Statuses.scan(a)
+        if (!::list.isInitialized || busy) return
+        busy = true
+        subtitle.text = a.getString(R.string.statuses_scanning)
+        StatusCache.scan(a) { result ->
+            busy = false
+            if (result == null) {
+                subtitle.text = a.getString(R.string.statuses_scan_failed)
+            } else {
+                render(result)
+            }
+        }
+    }
+
+    private fun render(result: ScanResult) {
         items = result.items
         source = result.source
         subtitle.text = a.getString(R.string.statuses_sub, items.size)
@@ -198,17 +222,23 @@ class StatusesTab(private val a: MainActivity) {
         try {
             a.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
             Prefs.safTree = uri.toString()
-            val read = Statuses.scanTreeCount(a, uri)
-            val msg = if (read > 0) {
-                a.getString(R.string.statuses_pick_count, read)
-            } else {
-                a.getString(R.string.statuses_pick_empty)
-            }
-            Toast.makeText(a, msg, Toast.LENGTH_LONG).show()
         } catch (t: Throwable) {
             Toast.makeText(a, a.getString(R.string.statuses_pick_failed), Toast.LENGTH_SHORT).show()
         }
-        scan()
+        // Counting the folder he picked reads it, so it happens off the main thread too.
+        val context = a.applicationContext
+        Thread {
+            val read = Statuses.scanTreeCount(context, uri)
+            a.runOnUiThread {
+                val msg = if (read > 0) {
+                    a.getString(R.string.statuses_pick_count, read)
+                } else {
+                    a.getString(R.string.statuses_pick_empty)
+                }
+                Toast.makeText(a, msg, Toast.LENGTH_LONG).show()
+                scan()
+            }
+        }.start()
     }
 
     private fun pickFolder() {
@@ -247,6 +277,21 @@ class StatusesTab(private val a: MainActivity) {
             val lp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             lp.topMargin = Ui.dp(a, 3)
             diag.addView(t, lp)
+        }
+        // If his phone keeps statuses somewhere else, the folders inside the WhatsApp
+        // roots are how we find that out - from this card, not by scanning the phone.
+        for (root in listOf(
+            "/storage/emulated/0/Android/media/com.whatsapp/WhatsApp/Media",
+            "/storage/emulated/0/WhatsApp/Media"
+        )) {
+            if (!java.io.File(root).exists()) continue
+            val names = Statuses.topNames(root)
+            if (names.isEmpty()) continue
+            val line = Ui.text(a, a.getString(R.string.diag_folders, names.joinToString(", ")), 10f, Ui.MUT)
+            line.maxLines = 4
+            val lp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            lp.topMargin = Ui.dp(a, 3)
+            diag.addView(line, lp)
         }
         val hint = Ui.text(a, a.getString(R.string.diag_hint), 11f, Ui.ACCENT)
         val hintLp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
