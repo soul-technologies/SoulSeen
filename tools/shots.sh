@@ -143,6 +143,14 @@ adb shell am start -a android.intent.action.VIEW -d "soulseen://tab/statuses" -n
 PID_BEFORE=$(adb shell pidof "$DBG" 2>/dev/null | tr -d '\r')
 sleep 5
 adb exec-out screencap -p > "$OUT/$API-02-statuses.png"
+# The page must scroll as one piece: the explanation and the statuses in the same
+# column, so scrolling the page reaches the list instead of a small box.
+for i in 1 2 3 4; do adb shell input swipe 400 1200 400 350 200 >/dev/null 2>&1; done
+sleep 3
+adb exec-out screencap -p > "$OUT/$API-02b-statuses-scrolled.png"
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+adb shell cat /sdcard/ui.xml > "$OUT/statuses-scrolled.xml" 2>/dev/null || true
+echo "scrollable containers on the statuses page: $(grep -o 'scrollable=\"true\"' "$OUT/statuses-scrolled.xml" 2>/dev/null | wc -l)"
 PID_AFTER=$(adb shell pidof "$DBG" 2>/dev/null | tr -d '\r')
 if [ -n "$PID_AFTER" ] && [ "$PID_AFTER" = "$PID_BEFORE" ]; then
   echo "ok: the statuses screen did not kill the app (pid $PID_AFTER)"
@@ -183,6 +191,9 @@ adb exec-out screencap -p > "$OUT/$API-06-arabic-messages.png"
 adb shell am start -a android.intent.action.VIEW -d "soulseen://tab/statuses" -n "$ACT" >/dev/null 2>&1
 sleep 4
 adb exec-out screencap -p > "$OUT/$API-07-arabic-statuses.png"
+for i in 1 2 3 4; do adb shell input swipe 400 1200 400 350 200 >/dev/null 2>&1; done
+sleep 3
+adb exec-out screencap -p > "$OUT/$API-07b-arabic-statuses-scrolled.png"
 
 adb shell am start -a android.intent.action.VIEW -d "soulseen://tab/facebook" -n "$ACT" >/dev/null 2>&1
 sleep 4
