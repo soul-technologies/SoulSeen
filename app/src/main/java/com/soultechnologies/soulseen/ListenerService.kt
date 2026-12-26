@@ -36,13 +36,14 @@ class ListenerService : NotificationListenerService() {
     private fun handle(sbn: StatusBarNotification?) {
         if (sbn == null) return
         val pkg = sbn.packageName ?: return
-        if (pkg == packageName && !acceptSelf) return
+        val self = pkg == packageName
+        if (self && !acceptSelf) return
         val n = sbn.notification ?: return
         val flags = n.flags
         if (flags and Notification.FLAG_ONGOING_EVENT != 0) return
         if (flags and Notification.FLAG_GROUP_SUMMARY != 0) return
         if (flags and Notification.FLAG_FOREGROUND_SERVICE != 0) return
-        if (!Prefs.capture(pkg)) {
+        if (!self && !Prefs.capture(pkg)) {
             Log.i(App.TAG, "SEEN skip pkg=" + pkg + " reason=not-enabled")
             return
         }

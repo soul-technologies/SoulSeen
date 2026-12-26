@@ -134,10 +134,14 @@ adb exec-out screencap -p > "$OUT/$API-05-settings.png"
 
 # A message that really carries a picture: the app must show the picture itself.
 adb shell am start -a android.intent.action.VIEW -d "soulseen://debug/selfnotify" -n "$ACT" >/dev/null 2>&1
-sleep 5
+for i in $(seq 1 15); do
+  if adb logcat -d 2>/dev/null | grep -q "SEEN media saved"; then break; fi
+  sleep 1
+done
 adb shell am start -a android.intent.action.VIEW -d "soulseen://chat?title=Test%20Photo" -n "$ACT" >/dev/null 2>&1
 sleep 5
 adb exec-out screencap -p > "$OUT/$API-09-photo-message.png"
+adb logcat -d > "$OUT/logcat.txt" 2>/dev/null || true
 
 adb shell am start -a android.intent.action.VIEW -d "soulseen://debug/lang?tag=ar" -n "$ACT" >/dev/null 2>&1
 sleep 3
