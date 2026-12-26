@@ -55,6 +55,11 @@
             android:exported="false" />
 
         <activity
+            android:name=".MediaActivity"
+            android:exported="false"
+            android:theme="@style/Theme.SoulSeen" />
+
+        <activity
             android:name=".ViewerActivity"
             android:exported="false"
             android:theme="@style/Theme.SoulSeen.Full" />

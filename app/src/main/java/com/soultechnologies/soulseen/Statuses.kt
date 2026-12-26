@@ -114,7 +114,7 @@ object Statuses {
     private fun collectStatusDirs(dir: File, depth: Int, out: MutableList<File>) {
         if (depth > 4) return
         val name = dir.name.lowercase()
-        if (name.startsWith(".statuses") || name == "statuses") {
+        if (name.startsWith(".statuses")) {
             out.add(dir)
             return
         }
@@ -147,12 +147,12 @@ object Statuses {
             MediaStore.MediaColumns.DATE_MODIFIED,
             MediaStore.MediaColumns.MIME_TYPE
         )
-        val selection = MediaStore.MediaColumns.DATA + " LIKE ?"
+        val selection = MediaStore.MediaColumns.DATA + " LIKE ? AND " + MediaStore.MediaColumns.DATA + " NOT LIKE ?"
         c.contentResolver.query(
             MediaStore.Files.getContentUri("external"),
             projection,
             selection,
-            arrayOf("%/.Statuses/%"),
+            arrayOf("%/.Statuses/%", "%/.thumbnails/%"),
             null
         )?.use { cur ->
             while (cur.moveToNext()) {
@@ -181,15 +181,30 @@ object Statuses {
         val out = ArrayList<StatusItem>()
         try {
             val rootId = DocumentsContract.getTreeDocumentId(tree)
-            walkTree(c, tree, rootId, 0, out)
+            val name = tree.lastPathSegment ?: ""
+            walkTree(c, tree, rootId, 0, name, false, out)
         } catch (t: Throwable) {
             Log.w(App.TAG, "SEEN saf scan failed", t)
         }
         return out.sortedByDescending { it.modified }
     }
 
-    private fun walkTree(c: Context, tree: Uri, docId: String, depth: Int, out: MutableList<StatusItem>) {
-        if (depth > 4 || out.size >= 400) return
+    /**
+     * Reads a folder he picked, but only the statuses inside it: a file counts only
+     * when it sits in a .Statuses folder, or in a folder below one. Ordinary photos
+     * and videos that happen to live under WhatsApp are never listed as statuses.
+     */
+    private fun walkTree(
+        c: Context,
+        tree: Uri,
+        docId: String,
+        depth: Int,
+        dirName: String,
+        insideStatuses: Boolean,
+        out: MutableList<StatusItem>
+    ) {
+        if (depth > 5 || out.size >= 400) return
+        val here = insideStatuses || dirName.trim().lowercase().startsWith(".statuses")
         val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, docId)
         val projection = arrayOf(
             DocumentsContract.Document.COLUMN_DOCUMENT_ID,
@@ -198,7 +213,7 @@ object Statuses {
             DocumentsContract.Document.COLUMN_SIZE,
             DocumentsContract.Document.COLUMN_LAST_MODIFIED
         )
-        val subDirs = ArrayList<String>()
+        val subDirs = ArrayList<Pair<String, String>>()
         try {
             c.contentResolver.query(children, projection, null, null, null)?.use { cur ->
                 while (cur.moveToNext()) {
@@ -206,9 +221,12 @@ object Statuses {
                     val name = cur.getString(1) ?: continue
                     val mime = cur.getString(2) ?: ""
                     if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
-                        subDirs.add(id)
+                        if (!name.trim().lowercase().startsWith(".thumbnails")) {
+                            subDirs.add(Pair(id, name))
+                        }
                         continue
                     }
+                    if (!here) continue
                     val ext = name.substringAfterLast('.', "").lowercase()
                     val video = mime.startsWith("video") || VIDEO_EXT.contains(ext)
                     val image = mime.startsWith("image") || IMAGE_EXT.contains(ext)
@@ -220,7 +238,7 @@ object Statuses {
         } catch (t: Throwable) {
             Log.w(App.TAG, "SEEN saf folder failed", t)
         }
-        for (id in subDirs) walkTree(c, tree, id, depth + 1, out)
+        for (child in subDirs) walkTree(c, tree, child.first, depth + 1, child.second, here, out)
     }
 
     private fun keyOf(item: StatusItem): String = item.name + ":" + item.size

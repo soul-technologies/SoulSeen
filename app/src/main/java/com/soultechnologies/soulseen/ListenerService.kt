@@ -36,7 +36,7 @@ class ListenerService : NotificationListenerService() {
     private fun handle(sbn: StatusBarNotification?) {
         if (sbn == null) return
         val pkg = sbn.packageName ?: return
-        if (pkg == packageName) return
+        if (pkg == packageName && !acceptSelf) return
         val n = sbn.notification ?: return
         val flags = n.flags
         if (flags and Notification.FLAG_ONGOING_EVENT != 0) return
@@ -48,7 +48,8 @@ class ListenerService : NotificationListenerService() {
         }
 
         val extras = n.extras ?: return
-        val parsed = NotifParser.parse(flatten(extras), sbn.postTime)
+        val flat = flatten(extras)
+        val parsed = NotifParser.parse(flat, sbn.postTime)
         if (parsed.isEmpty()) {
             Log.i(App.TAG, "SEEN skip pkg=" + pkg + " reason=no-text")
             return
@@ -56,12 +57,31 @@ class ListenerService : NotificationListenerService() {
         Prefs.noteKnown(pkg)
 
         val app = applicationContext
+        // The picture rides along with the notification: copy it out before the
+        // notification is gone, then hang it on the newest message.
+        val pictures = NotifMedia.pictures(flat)
+        val picture = pictures.firstOrNull()
+        val pictureUri = if (picture == null) NotifMedia.pictureUri(app, flat) else null
         worker.execute {
             try {
+                var mediaPath = ""
+                if (picture != null) mediaPath = NotifMedia.save(app, picture) ?: ""
+                if (mediaPath.isEmpty() && pictureUri != null) {
+                    mediaPath = NotifMedia.saveUri(app, pictureUri) ?: ""
+                }
                 var added = 0
                 val db = Db.get(app)
-                for (p in parsed) {
-                    if (db.add(pkg, NotifParser.convKey(p), NotifParser.convTitleOf(p), p.isGroup, p)) added++
+                for ((index, p) in parsed.withIndex()) {
+                    val last = index == parsed.size - 1
+                    val withMedia = if (last) {
+                        p.copy(
+                            media = mediaPath,
+                            link = NotifMedia.link(p.body) ?: ""
+                        )
+                    } else {
+                        p.copy(link = NotifMedia.link(p.body) ?: "")
+                    }
+                    if (db.add(pkg, NotifParser.convKey(withMedia), NotifParser.convTitleOf(withMedia), withMedia.isGroup, withMedia)) added++
                 }
                 if (added > 0) {
                     Log.i(App.TAG, "SEEN captured pkg=" + pkg + " n=" + added)
@@ -77,6 +97,10 @@ class ListenerService : NotificationListenerService() {
     companion object {
         @Volatile
         var connected = false
+
+        /** Only the debug build turns this on, so a test can post itself a picture. */
+        @Volatile
+        var acceptSelf = false
 
         private val worker = Executors.newSingleThreadExecutor()
 

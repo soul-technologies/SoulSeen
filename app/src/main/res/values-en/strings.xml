@@ -125,4 +125,6 @@
     <string name="diag_hint">If WhatsApp shows more than this, tap \"Choose the statuses folder\" and pick WhatsApp\'s .Statuses folder.</string>
     <string name="statuses_pick_count">Done. Found %1$d statuses in the folder you chose.</string>
     <string name="statuses_pick_empty">The folder you chose has no photos or videos inside. Pick the .Statuses folder itself, or the folder above it.</string>
+    <string name="msg_no_picture">%1$s - the notification carried no picture.</string>
+    <string name="msg_open_link">Open link</string>
 </resources>

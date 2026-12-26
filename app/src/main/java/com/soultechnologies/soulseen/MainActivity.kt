@@ -197,7 +197,14 @@ class MainActivity : Activity() {
             }
             "chat" -> {
                 val id = data.getQueryParameter("id")?.toLongOrNull()
-                if (id != null) ChatActivity.open(this, id)
+                val byTitle = data.getQueryParameter("title")
+                when {
+                    id != null -> ChatActivity.open(this, id)
+                    byTitle != null -> {
+                        val found = Db.get(this).convIdByTitle(byTitle)
+                        if (found > 0L) ChatActivity.open(this, found)
+                    }
+                }
             }
             "view" -> {
                 val index = data.getQueryParameter("i")?.toIntOrNull() ?: 0
@@ -231,6 +238,37 @@ class MainActivity : Activity() {
                     }
                     android.util.Log.i(App.TAG, "SEEN probe done n=" + items.size)
                 }.start()
+                return
+            }
+            "selfnotify" -> {
+                // Used by the test run: posts a notification with a real picture in it.
+                ListenerService.acceptSelf = true
+                val bmp = android.graphics.Bitmap.createBitmap(480, 320, android.graphics.Bitmap.Config.ARGB_8888)
+                val canvas = android.graphics.Canvas(bmp)
+                canvas.drawColor(0xFF1F6F54.toInt())
+                val paint = android.graphics.Paint()
+                paint.color = 0xFFFFFFFF.toInt()
+                paint.textSize = 52f
+                paint.isAntiAlias = true
+                canvas.drawText("صورة حقيقية", 28f, 130f, paint)
+                paint.textSize = 34f
+                canvas.drawText("a real picture", 28f, 200f, paint)
+                val manager = getSystemService(android.app.NotificationManager::class.java)
+                if (android.os.Build.VERSION.SDK_INT >= 26) {
+                    val channel = android.app.NotificationChannel(
+                        "seen_debug", "test", android.app.NotificationManager.IMPORTANCE_DEFAULT
+                    )
+                    manager.createNotificationChannel(channel)
+                }
+                val notif = android.app.Notification.Builder(this, "seen_debug")
+                    .setSmallIcon(R.drawable.ic_eye)
+                    .setContentTitle("Test Photo")
+                    .setContentText("Photo")
+                    .setStyle(android.app.Notification.BigPictureStyle().bigPicture(bmp))
+                    .build()
+                notif.extras.putParcelable(android.app.Notification.EXTRA_PICTURE, bmp)
+                manager.notify(9001, notif)
+                android.util.Log.i(App.TAG, "SEEN self notification posted")
                 return
             }
             "pick" -> {

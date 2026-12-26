@@ -85,6 +85,15 @@ echo "=== what is in the statuses folder on this emulator ==="
 adb shell ls -la /sdcard/WhatsApp/Media/.Statuses 2>&1 | tail -6
 adb shell ls -la /sdcard/Android/media/com.whatsapp/WhatsApp/Media/.Statuses 2>&1 | tail -6
 
+# Ordinary media, the kind that is NOT a status: photos and videos in WhatsApp's
+# normal folders and in the camera folder. None of it may show up as a status.
+adb shell mkdir -p "/sdcard/WhatsApp/Media/WhatsApp Images" "/sdcard/WhatsApp/Media/WhatsApp Video" "/sdcard/DCIM/Camera" >/dev/null 2>&1 || true
+adb push tools/samples/status-1.jpg "/sdcard/WhatsApp/Media/WhatsApp Images/normal-1.jpg" >/dev/null || true
+adb push tools/samples/status-2.jpg "/sdcard/WhatsApp/Media/WhatsApp Video/normal-2.jpg" >/dev/null || true
+adb push tools/samples/status-3.mp4 "/sdcard/WhatsApp/Media/WhatsApp Video/normal-3.mp4" >/dev/null || true
+adb push tools/samples/status-4.jpg /sdcard/DCIM/Camera/normal-4.jpg >/dev/null || true
+echo "ordinary media seeded: $(adb shell ls /sdcard/DCIM/Camera 2>/dev/null | wc -l) in the camera folder"
+
 adb logcat -c >/dev/null 2>&1 || true
 
 # Let the debug build accept the shell's notifications, then post real ones.
@@ -122,6 +131,13 @@ adb exec-out screencap -p > "$OUT/$API-04-chat.png"
 adb shell am start -a android.intent.action.VIEW -d "soulseen://tab/settings" -n "$ACT" >/dev/null 2>&1
 sleep 4
 adb exec-out screencap -p > "$OUT/$API-05-settings.png"
+
+# A message that really carries a picture: the app must show the picture itself.
+adb shell am start -a android.intent.action.VIEW -d "soulseen://debug/selfnotify" -n "$ACT" >/dev/null 2>&1
+sleep 5
+adb shell am start -a android.intent.action.VIEW -d "soulseen://chat?title=Test%20Photo" -n "$ACT" >/dev/null 2>&1
+sleep 5
+adb exec-out screencap -p > "$OUT/$API-09-photo-message.png"
 
 adb shell am start -a android.intent.action.VIEW -d "soulseen://debug/lang?tag=ar" -n "$ACT" >/dev/null 2>&1
 sleep 3
@@ -236,6 +252,7 @@ if [ "$API" = "29" ]; then
     echo "FAIL: the folder he picked gave nothing"
     fail=1
   fi
+  check "SEEN media saved" "the picture in a notification was kept"
   if grep -q "source=auto+saf" "$OUT/logcat.txt"; then
     echo "ok: the picked folder was merged into the list"
   else

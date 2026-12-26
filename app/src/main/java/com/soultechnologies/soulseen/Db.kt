@@ -31,6 +31,8 @@ class Db private constructor(c: Context) : SQLiteOpenHelper(c, NAME, null, VERSI
                 "sender TEXT NOT NULL DEFAULT ''," +
                 "body TEXT NOT NULL," +
                 "ts INTEGER NOT NULL," +
+                "media TEXT NOT NULL DEFAULT ''," +
+                "link TEXT NOT NULL DEFAULT ''," +
                 "dedupe TEXT NOT NULL)"
         )
         db.execSQL("CREATE UNIQUE INDEX idx_msg_dedupe ON msgs(dedupe)")
@@ -39,7 +41,10 @@ class Db private constructor(c: Context) : SQLiteOpenHelper(c, NAME, null, VERSI
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // Version 1 only.
+        if (oldVersion < 2) {
+            db.execSQL("ALTER TABLE msgs ADD COLUMN media TEXT NOT NULL DEFAULT ''")
+            db.execSQL("ALTER TABLE msgs ADD COLUMN link TEXT NOT NULL DEFAULT ''")
+        }
     }
 
     /** Returns true when this message was new. Duplicates are dropped by the unique index. */
@@ -78,6 +83,8 @@ class Db private constructor(c: Context) : SQLiteOpenHelper(c, NAME, null, VERSI
             msg.put("sender", p.sender)
             msg.put("body", p.body)
             msg.put("ts", p.ts)
+            msg.put("media", p.media)
+            msg.put("link", p.link)
             msg.put("dedupe", pkg + "|" + ckey + "|" + p.ts + "|" + p.body.hashCode())
             val row = db.insertWithOnConflict("msgs", null, msg, SQLiteDatabase.CONFLICT_IGNORE)
             if (row == -1L) {
@@ -130,17 +137,26 @@ class Db private constructor(c: Context) : SQLiteOpenHelper(c, NAME, null, VERSI
         return null
     }
 
+    fun convIdByTitle(title: String): Long {
+        readableDatabase.rawQuery(
+            "SELECT id FROM convs WHERE title=? ORDER BY last_ts DESC LIMIT 1",
+            arrayOf(title)
+        ).use { c -> if (c.moveToFirst()) return c.getLong(0) }
+        return 0L
+    }
+
     fun messages(convId: Long): List<Msg> {
         val out = ArrayList<Msg>()
         readableDatabase.rawQuery(
-            "SELECT id, conv_id, pkg, sender, body, ts FROM msgs WHERE conv_id=? ORDER BY ts ASC",
+            "SELECT id, conv_id, pkg, sender, body, ts, media, link FROM msgs WHERE conv_id=? ORDER BY ts ASC",
             arrayOf(convId.toString())
         ).use { c ->
             while (c.moveToNext()) {
                 out.add(
                     Msg(
                         c.getLong(0), c.getLong(1), c.getString(2) ?: "",
-                        c.getString(3) ?: "", c.getString(4) ?: "", c.getLong(5)
+                        c.getString(3) ?: "", c.getString(4) ?: "", c.getLong(5),
+                        c.getString(6) ?: "", c.getString(7) ?: ""
                     )
                 )
             }
@@ -209,7 +225,7 @@ class Db private constructor(c: Context) : SQLiteOpenHelper(c, NAME, null, VERSI
 
     companion object {
         private const val NAME = "soulseen.db"
-        private const val VERSION = 1
+        private const val VERSION = 2
 
         @Volatile
         private var instance: Db? = null

@@ -125,4 +125,6 @@
     <string name="diag_hint">لو واتساب بيعرض حالات أكتر من كده، دوس «اختار فولدر الحالات» واختار فولدر .Statuses بتاع واتساب.</string>
     <string name="statuses_pick_count">تم. لقيت %1$d حالة في الفولدر اللي اخترته.</string>
     <string name="statuses_pick_empty">الفولدر اللي اخترته مفيهوش صور ولا فيديوهات. اختار فولدر .Statuses نفسه، أو الفولدر اللي فوقه.</string>
+    <string name="msg_no_picture">%1$s — الإشعار مكنش شايل الصورة نفسها.</string>
+    <string name="msg_open_link">افتح الرابط</string>
 </resources>

@@ -21,7 +21,9 @@ data class Msg(
     val pkg: String,
     val sender: String,
     val body: String,
-    val ts: Long
+    val ts: Long,
+    val media: String = "",
+    val link: String = ""
 )
 
 /** One search hit, with the conversation it belongs to. */
@@ -40,7 +42,9 @@ data class Parsed(
     val body: String,
     val ts: Long,
     val convTitle: String,
-    val isGroup: Boolean
+    val isGroup: Boolean,
+    val media: String = "",
+    val link: String = ""
 )
 
 /** One file in the statuses folder. */

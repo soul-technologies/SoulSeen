@@ -149,9 +149,59 @@ class ChatActivity : Activity() {
             if (conv?.isGroup == true && m.sender.isNotEmpty()) {
                 box.addView(Ui.text(this@ChatActivity, m.sender, 12f, Ui.ACCENT, true))
             }
-            val body = Ui.text(this@ChatActivity, m.body, 14f, Ui.TEXT)
-            body.maxWidth = (resources.displayMetrics.widthPixels * 0.74f).toInt()
-            box.addView(body)
+            // The picture first: that is what he wants to see, not the word "Photo".
+            var shownPicture = false
+            if (m.media.isNotEmpty()) {
+                val file = java.io.File(m.media)
+                if (file.exists() && file.length() > 0L) {
+                    val bounds = android.graphics.BitmapFactory.Options()
+                    bounds.inJustDecodeBounds = true
+                    android.graphics.BitmapFactory.decodeFile(file.absolutePath, bounds)
+                    if (bounds.outWidth > 0) {
+                        val options = android.graphics.BitmapFactory.Options()
+                        options.inSampleSize = if (bounds.outWidth > 900) 2 else 1
+                        val bmp = android.graphics.BitmapFactory.decodeFile(file.absolutePath, options)
+                        if (bmp != null) {
+                            val picture = ImageView(this@ChatActivity)
+                            picture.scaleType = ImageView.ScaleType.CENTER_CROP
+                            picture.setImageBitmap(bmp)
+                            picture.background = Ui.round(Ui.CARD, Ui.dp(this@ChatActivity, 10))
+                            val maxW = (resources.displayMetrics.widthPixels * 0.62f).toInt()
+                            val ratio = bmp.height.toFloat() / bmp.width.toFloat()
+                            val h = (maxW * ratio).toInt()
+                                .coerceIn(Ui.dp(this@ChatActivity, 90), Ui.dp(this@ChatActivity, 280))
+                            picture.layoutParams = LinearLayout.LayoutParams(maxW, h)
+                            picture.setOnClickListener { MediaActivity.open(this@ChatActivity, file.absolutePath) }
+                            box.addView(picture)
+                            shownPicture = true
+                        }
+                    }
+                }
+            }
+            val label = NotifMedia.isPlaceholder(m.body)
+            if (!shownPicture && label) {
+                // No picture came with the notification: say that, do not print a bare word.
+                val plain = Ui.text(this@ChatActivity, getString(R.string.msg_no_picture, m.body.trim()), 13f, Ui.MUT)
+                plain.maxWidth = (resources.displayMetrics.widthPixels * 0.74f).toInt()
+                box.addView(plain)
+            } else if (!label || m.body.trim().isNotEmpty() && !shownPicture) {
+                val body = Ui.text(this@ChatActivity, m.body, 14f, Ui.TEXT)
+                body.maxWidth = (resources.displayMetrics.widthPixels * 0.74f).toInt()
+                box.addView(body)
+            }
+            if (m.link.isNotEmpty()) {
+                val open = Ui.text(this@ChatActivity, getString(R.string.msg_open_link), 13f, Ui.ACCENT, true)
+                open.setOnClickListener {
+                    try {
+                        startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(m.link)))
+                    } catch (t: Throwable) {
+                        Toast.makeText(this@ChatActivity, getString(R.string.no_source_app), Toast.LENGTH_SHORT).show()
+                    }
+                }
+                val linkLp = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                linkLp.topMargin = Ui.dp(this@ChatActivity, 6)
+                box.addView(open, linkLp)
+            }
             val time = Ui.text(this@ChatActivity, Ui.whenText(this@ChatActivity, m.ts), 10f, Ui.MUT)
             time.gravity = Gravity.END
             box.addView(time)
