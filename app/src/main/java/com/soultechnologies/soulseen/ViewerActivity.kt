@@ -208,15 +208,26 @@ class ViewerActivity : Activity() {
             return
         }
         counter.text = (index + 1).toString() + " / " + items.size
-
-        val problem = Statuses.probe(this, item)
-        if (problem != null) {
-            note.visibility = View.VISIBLE
-            note.text = getString(R.string.status_cannot_open) + " " + problem
-            return
-        }
         note.visibility = View.GONE
 
+        // Reading the file to see whether it opens used to happen right here on the
+        // main thread; on a big video that is a freeze on every swipe.
+        val wanted = index
+        Thread {
+            val problem = Statuses.probe(this, item)
+            runOnUiThread {
+                if (wanted != index || isFinishing) return@runOnUiThread
+                if (problem != null) {
+                    note.visibility = View.VISIBLE
+                    note.text = getString(R.string.status_cannot_open) + " " + problem
+                } else {
+                    play(item)
+                }
+            }
+        }.start()
+    }
+
+    private fun play(item: StatusItem) {
         if (item.isVideo) {
             val view = VideoView(this)
             view.setVideoURI(Uri.parse(item.uri))

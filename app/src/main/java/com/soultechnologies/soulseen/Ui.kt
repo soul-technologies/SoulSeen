@@ -163,7 +163,48 @@ object Ui {
 object Thumbs {
     private val pool = Executors.newFixedThreadPool(2)
     private val main = Handler(Looper.getMainLooper())
-    private val cache = LruCache<String, Bitmap>(64)
+    /**
+     * Sized in bytes, not in pictures. A full-screen status is megabytes, so counting
+     * 64 entries was a promise the phone could not keep.
+     */
+    private val cache = object : LruCache<String, Bitmap>(budget()) {
+        override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
+    }
+
+    private fun budget(): Int {
+        val max = Runtime.getRuntime().maxMemory()
+        return (max / 8).toInt().coerceIn(8 * 1024 * 1024, 48 * 1024 * 1024)
+    }
+
+    /** A picture the app already saved itself, decoded off the main thread. */
+    fun loadFile(c: Context, path: String, size: Int, apply: (Bitmap?) -> Unit) {
+        val key = "file:" + path + "@" + size
+        cache.get(key)?.let { apply(it); return }
+        pool.execute {
+            val bitmap = decodeFile(path, size)
+            if (bitmap != null) cache.put(key, bitmap)
+            main.post { apply(bitmap) }
+        }
+    }
+
+    private fun decodeFile(path: String, size: Int): Bitmap? = try {
+        val bounds = BitmapFactory.Options()
+        bounds.inJustDecodeBounds = true
+        BitmapFactory.decodeFile(path, bounds)
+        var sample = 1
+        var w = bounds.outWidth
+        var h = bounds.outHeight
+        while (w > size * 2 && h > size * 2) {
+            sample *= 2
+            w /= 2
+            h /= 2
+        }
+        val options = BitmapFactory.Options()
+        options.inSampleSize = sample
+        BitmapFactory.decodeFile(path, options)
+    } catch (t: Throwable) {
+        null
+    }
 
     fun load(c: Context, item: StatusItem, size: Int, apply: (Bitmap?) -> Unit) {
         val key = item.uri + "@" + size

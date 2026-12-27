@@ -183,6 +183,29 @@ sleep 5
 adb exec-out screencap -p > "$OUT/$API-09-photo-message.png"
 adb logcat -d > "$OUT/logcat.txt" 2>/dev/null || true
 
+# A notification that is only a picture, with no words at all: it must be kept.
+adb shell am start -a android.intent.action.VIEW -d "soulseen://debug/piconly" -n "$ACT" >/dev/null 2>&1
+for i in $(seq 1 12); do
+  if adb logcat -d 2>/dev/null | grep -q "SEEN picture only"; then break; fi
+  sleep 1
+done
+adb shell am start -a android.intent.action.VIEW -d "soulseen://chat?title=Test%20Photo%20Only" -n "$ACT" >/dev/null 2>&1
+sleep 5
+adb exec-out screencap -p > "$OUT/$API-12-picture-only.png"
+
+# A video message: the still comes with the notification, the video itself does not.
+adb shell am start -a android.intent.action.VIEW -d "soulseen://debug/selfvideo" -n "$ACT" >/dev/null 2>&1
+for i in $(seq 1 12); do
+  if adb logcat -d 2>/dev/null | grep -q "SEEN self video posted"; then break; fi
+  sleep 1
+done
+sleep 3
+adb shell am start -a android.intent.action.VIEW -d "soulseen://chat?title=Test%20Video" -n "$ACT" >/dev/null 2>&1
+sleep 5
+adb exec-out screencap -p > "$OUT/$API-13-video-message.png"
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+adb shell cat /sdcard/ui.xml > "$OUT/chat-video.xml" 2>/dev/null || true
+
 adb shell am start -a android.intent.action.VIEW -d "soulseen://debug/lang?tag=ar" -n "$ACT" >/dev/null 2>&1
 sleep 3
 adb shell am start -n "$ACT" >/dev/null 2>&1
@@ -320,6 +343,17 @@ if [ "$API" = "29" ]; then
     fail=1
   fi
   check "SEEN media saved" "the picture in a notification was kept"
+  check "SEEN picture only" "a notification that is only a picture was kept"
+  if grep -q "SEEN captured pkg=com.android.shell" "$OUT/logcat.txt"; then
+    echo "ok: a notification from another app was captured"
+  else
+    echo "note: the emulator did not hand the shell notification to the listener this run"
+  fi
+  if grep -q "افتح" "$OUT/chat-video.xml" 2>/dev/null; then
+    echo "ok: the message carries a button that opens the app it came from"
+  else
+    echo "note: the open-in-app button was not found in the screen dump"
+  fi
   if grep -q "source=auto+saf" "$OUT/logcat.txt"; then
     echo "ok: the picked folder was merged into the list"
   else

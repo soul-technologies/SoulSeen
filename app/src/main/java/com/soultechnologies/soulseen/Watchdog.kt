@@ -47,7 +47,12 @@ class ShareProvider : ContentProvider() {
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
         val ctx = context ?: throw FileNotFoundException("no context")
         val name = uri.lastPathSegment ?: throw FileNotFoundException("no name")
-        val file = File(File(ctx.cacheDir, "share"), name)
+        val dir = File(ctx.cacheDir, "share")
+        val file = File(dir, name)
+        // A name like ../something must never walk out of the share folder.
+        if (!file.canonicalPath.startsWith(dir.canonicalPath + File.separator)) {
+            throw FileNotFoundException("outside the share folder")
+        }
         if (!file.exists()) throw FileNotFoundException(file.absolutePath)
         return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
     }

@@ -86,9 +86,14 @@ class SettingsTab(private val a: MainActivity) {
         // Apps
         val apps = section(a.getString(R.string.settings_apps_title))
         body(apps, a.getString(R.string.settings_apps_body))
-        val packages = ArrayList<String>()
+        // Every app he installs is on by default, so the list is the apps that have
+        // posted something plus any system app he turned on himself.
+        val packages = LinkedHashSet<String>()
         packages.addAll(Prefs.DEFAULT_ON)
-        for (pkg in Prefs.known()) if (!packages.contains(pkg)) packages.add(pkg)
+        for (pkg in Prefs.known()) {
+            if (Packages.isSystem(a, pkg) && !Prefs.capture(pkg, false)) continue
+            packages.add(pkg)
+        }
         for (pkg in packages) {
             apps.addView(appRow(pkg))
         }
@@ -203,6 +208,25 @@ class SettingsTab(private val a: MainActivity) {
         wipeLp.topMargin = Ui.dp(a, 10)
         data.addView(wipe, wipeLp)
 
+        // The pictures the app saved from notifications, and the only way to clear them.
+        val clearMedia = Ui.button(a, a.getString(R.string.settings_media_clear))
+        clearMedia.setOnClickListener {
+            AlertDialog.Builder(a)
+                .setTitle(a.getString(R.string.settings_media_clear))
+                .setMessage(a.getString(R.string.settings_media_clear_q))
+                .setNegativeButton(a.getString(R.string.cancel), null)
+                .setPositiveButton(a.getString(R.string.delete)) { _, _ ->
+                    val gone = NotifMedia.clear(a)
+                    Db.get(a).clearMedia()
+                    Toast.makeText(a, a.getString(R.string.settings_media_cleared, gone), Toast.LENGTH_SHORT).show()
+                    refresh()
+                }
+                .show()
+        }
+        val clearLp = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        clearLp.topMargin = Ui.dp(a, 6)
+        data.addView(clearMedia, clearLp)
+
         // Last problem: what the app wrote down when something went wrong.
         val problem = section(a.getString(R.string.problem_title))
         val record = Diag.last(a)
@@ -273,7 +297,7 @@ class SettingsTab(private val a: MainActivity) {
         columnLp.marginStart = Ui.dp(a, 10)
         row.addView(column, columnLp)
         val sw = Switch(a)
-        sw.isChecked = Prefs.capture(pkg)
+        sw.isChecked = Prefs.capture(pkg, Packages.defaultOn(a, pkg))
         sw.setOnCheckedChangeListener { _, checked -> Prefs.setCapture(pkg, checked) }
         row.addView(sw)
         return row

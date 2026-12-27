@@ -43,32 +43,48 @@ class ListenerService : NotificationListenerService() {
         if (flags and Notification.FLAG_ONGOING_EVENT != 0) return
         if (flags and Notification.FLAG_GROUP_SUMMARY != 0) return
         if (flags and Notification.FLAG_FOREGROUND_SERVICE != 0) return
-        if (!self && !Prefs.capture(pkg)) {
+        // Every app he installs is read by default; the phone's own system apps are
+        // off until he turns one on. Either way it shows up in Settings, so he can
+        // switch it off or on without waiting for it to post something first.
+        if (!self && !Prefs.capture(pkg, Packages.defaultOn(this, pkg))) {
             Log.i(App.TAG, "SEEN skip pkg=" + pkg + " reason=not-enabled")
+            Prefs.noteKnown(pkg)
             return
         }
 
         val extras = n.extras ?: return
         val flat = flatten(extras)
-        val parsed = NotifParser.parse(flat, sbn.postTime)
-        if (parsed.isEmpty()) {
-            Log.i(App.TAG, "SEEN skip pkg=" + pkg + " reason=no-text")
-            return
-        }
+        val app = applicationContext
         Prefs.noteKnown(pkg)
 
-        val app = applicationContext
         // The picture rides along with the notification: copy it out before the
         // notification is gone, then hang it on the newest message.
         val pictures = NotifMedia.pictures(flat)
         val picture = pictures.firstOrNull()
-        val pictureUri = if (picture == null) NotifMedia.pictureUri(app, flat) else null
+        // A picture address is only looked at, not opened, here: opening a stream on
+        // the notification callback thread is what made a picture message feel slow.
+        val hasPicture = picture != null || NotifMedia.hasUri(flat)
+
+        var parsed = NotifParser.parse(flat, sbn.postTime)
+        if (parsed.isEmpty() && hasPicture) {
+            // A notification that is only a picture, with no words at all: keep it
+            // and name it after the app instead of throwing the picture away.
+            val who = (NotifParser.text(flat[NotifParser.K_TITLE]) ?: "").trim()
+                .ifEmpty { Packages.label(app, pkg) }
+            Log.i(App.TAG, "SEEN picture only pkg=" + pkg)
+            parsed = listOf(Parsed(who, "", sbn.postTime, "", false))
+        }
+        if (parsed.isEmpty()) {
+            Log.i(App.TAG, "SEEN skip pkg=" + pkg + " reason=no-text")
+            return
+        }
         worker.execute {
             try {
                 var mediaPath = ""
                 if (picture != null) mediaPath = NotifMedia.save(app, picture) ?: ""
-                if (mediaPath.isEmpty() && pictureUri != null) {
-                    mediaPath = NotifMedia.saveUri(app, pictureUri) ?: ""
+                if (mediaPath.isEmpty()) {
+                    val uri = NotifMedia.pictureUri(app, flat)
+                    if (uri != null) mediaPath = NotifMedia.saveUri(app, uri) ?: ""
                 }
                 var added = 0
                 val db = Db.get(app)
@@ -77,12 +93,13 @@ class ListenerService : NotificationListenerService() {
                     val withMedia = if (last) {
                         p.copy(
                             media = mediaPath,
-                            link = NotifMedia.link(p.body) ?: ""
+                            link = NotifMedia.link(p.body) ?: "",
+                            kind = kindOf(p.body, mediaPath)
                         )
                     } else {
-                        p.copy(link = NotifMedia.link(p.body) ?: "")
+                        p.copy(link = NotifMedia.link(p.body) ?: "", kind = kindOf(p.body, ""))
                     }
-                    if (db.add(pkg, NotifParser.convKey(withMedia), NotifParser.convTitleOf(withMedia), withMedia.isGroup, withMedia)) added++
+                    if (db.add(pkg, NotifParser.convKey(withMedia), NotifParser.convTitleOf(withMedia), withMedia.isGroup, withMedia, sbn.key ?: "")) added++
                 }
                 if (added > 0) {
                     Log.i(App.TAG, "SEEN captured pkg=" + pkg + " n=" + added)
@@ -93,6 +110,13 @@ class ListenerService : NotificationListenerService() {
                 Log.w(App.TAG, "SEEN store failed", t)
             }
         }
+    }
+
+    /** "video" or "image" when the notification said so, else "image" if a picture came. */
+    private fun kindOf(body: String, media: String): String {
+        val said = NotifMedia.kindOf(body)
+        if (said.isNotEmpty()) return said
+        return if (media.isNotEmpty()) "image" else ""
     }
 
     companion object {

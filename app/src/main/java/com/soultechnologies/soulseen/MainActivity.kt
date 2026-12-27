@@ -99,7 +99,8 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (::statuses.isInitialized) statuses.refresh()
+        // He just granted access: this has to be a real scan, not the saved answer.
+        if (::statuses.isInitialized) statuses.rescan()
     }
 
     private fun askStorage() {
@@ -316,6 +317,65 @@ class MainActivity : Activity() {
                         android.util.Log.i(App.TAG, "SEEN folder path=" + check.path + " n=" + check.files + " note=" + check.note)
                     }
                 }.start()
+                return
+            }
+            "piconly" -> {
+                // Used by the test run: a notification that is only a picture, no words.
+                ListenerService.acceptSelf = true
+                val bmp = android.graphics.Bitmap.createBitmap(400, 260, android.graphics.Bitmap.Config.ARGB_8888)
+                val canvas = android.graphics.Canvas(bmp)
+                canvas.drawColor(0xFF3A5F8A.toInt())
+                val paint = android.graphics.Paint()
+                paint.color = 0xFFFFFFFF.toInt()
+                paint.textSize = 40f
+                paint.isAntiAlias = true
+                canvas.drawText("Picture only", 30f, 140f, paint)
+                val manager = getSystemService(android.app.NotificationManager::class.java)
+                if (android.os.Build.VERSION.SDK_INT >= 26) {
+                    manager.createNotificationChannel(
+                        android.app.NotificationChannel(
+                            "seen_debug", "test", android.app.NotificationManager.IMPORTANCE_DEFAULT
+                        )
+                    )
+                }
+                val notif = android.app.Notification.Builder(this, "seen_debug")
+                    .setSmallIcon(R.drawable.ic_eye)
+                    .setContentTitle("Test Photo Only")
+                    .setStyle(android.app.Notification.BigPictureStyle().bigPicture(bmp))
+                    .build()
+                notif.extras.putParcelable(android.app.Notification.EXTRA_PICTURE, bmp)
+                manager.notify(9002, notif)
+                android.util.Log.i(App.TAG, "SEEN self picture-only posted")
+                return
+            }
+            "selfvideo" -> {
+                // Used by the test run: a video message, which can only carry a still.
+                ListenerService.acceptSelf = true
+                val bmp = android.graphics.Bitmap.createBitmap(400, 260, android.graphics.Bitmap.Config.ARGB_8888)
+                val canvas = android.graphics.Canvas(bmp)
+                canvas.drawColor(0xFF6B4A8A.toInt())
+                val paint = android.graphics.Paint()
+                paint.color = 0xFFFFFFFF.toInt()
+                paint.textSize = 40f
+                paint.isAntiAlias = true
+                canvas.drawText("Video still", 30f, 140f, paint)
+                val manager = getSystemService(android.app.NotificationManager::class.java)
+                if (android.os.Build.VERSION.SDK_INT >= 26) {
+                    manager.createNotificationChannel(
+                        android.app.NotificationChannel(
+                            "seen_debug", "test", android.app.NotificationManager.IMPORTANCE_DEFAULT
+                        )
+                    )
+                }
+                val notif = android.app.Notification.Builder(this, "seen_debug")
+                    .setSmallIcon(R.drawable.ic_eye)
+                    .setContentTitle("Test Video")
+                    .setContentText("فيديو")
+                    .setStyle(android.app.Notification.BigPictureStyle().bigPicture(bmp))
+                    .build()
+                notif.extras.putParcelable(android.app.Notification.EXTRA_PICTURE, bmp)
+                manager.notify(9003, notif)
+                android.util.Log.i(App.TAG, "SEEN self video posted")
                 return
             }
             "crash" -> {

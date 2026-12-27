@@ -23,7 +23,8 @@ data class Msg(
     val body: String,
     val ts: Long,
     val media: String = "",
-    val link: String = ""
+    val link: String = "",
+    val kind: String = ""
 )
 
 /** One search hit, with the conversation it belongs to. */
@@ -44,7 +45,8 @@ data class Parsed(
     val convTitle: String,
     val isGroup: Boolean,
     val media: String = "",
-    val link: String = ""
+    val link: String = "",
+    val kind: String = ""
 )
 
 /** One file in the statuses folder. */
@@ -88,7 +90,9 @@ object Prefs {
         if (!::sp.isInitialized) sp = c.getSharedPreferences(FILE, Context.MODE_PRIVATE)
     }
 
-    fun capture(pkg: String): Boolean = sp.getBoolean("cap:$pkg", DEFAULT_ON.contains(pkg))
+    /** On unless he turned it off; the default comes from the caller (system apps off, his apps on). */
+    fun capture(pkg: String, def: Boolean = DEFAULT_ON.contains(pkg)): Boolean =
+        sp.getBoolean("cap:$pkg", def)
 
     fun setCapture(pkg: String, on: Boolean) {
         sp.edit().putBoolean("cap:$pkg", on).apply()

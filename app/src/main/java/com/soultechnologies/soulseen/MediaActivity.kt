@@ -55,9 +55,11 @@ class MediaActivity : Activity() {
         image.scaleType = ImageView.ScaleType.FIT_CENTER
         val file = File(path)
         if (file.exists()) {
-            val options = BitmapFactory.Options()
-            options.inSampleSize = 2
-            image.setImageBitmap(BitmapFactory.decodeFile(file.absolutePath, options))
+            // Full screen, so it gets the screen's width and a background decode.
+            val wide = resources.displayMetrics.widthPixels
+            Thumbs.loadFile(this, file.absolutePath, wide) { bmp ->
+                if (bmp != null) image.setImageBitmap(bmp)
+            }
         }
         root.addView(image, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(root)

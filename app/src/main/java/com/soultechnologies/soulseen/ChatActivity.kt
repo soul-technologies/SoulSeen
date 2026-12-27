@@ -154,40 +154,55 @@ class ChatActivity : Activity() {
             if (m.media.isNotEmpty()) {
                 val file = java.io.File(m.media)
                 if (file.exists() && file.length() > 0L) {
-                    val bounds = android.graphics.BitmapFactory.Options()
-                    bounds.inJustDecodeBounds = true
-                    android.graphics.BitmapFactory.decodeFile(file.absolutePath, bounds)
-                    if (bounds.outWidth > 0) {
-                        val options = android.graphics.BitmapFactory.Options()
-                        options.inSampleSize = if (bounds.outWidth > 900) 2 else 1
-                        val bmp = android.graphics.BitmapFactory.decodeFile(file.absolutePath, options)
+                    // Nothing is decoded here: the row asks the background pool and the
+                    // picture appears when it is ready, so scrolling never waits.
+                    val picture = ImageView(this@ChatActivity)
+                    picture.scaleType = ImageView.ScaleType.CENTER_CROP
+                    picture.background = Ui.round(Ui.CARD, Ui.dp(this@ChatActivity, 10))
+                    val maxW = (resources.displayMetrics.widthPixels * 0.62f).toInt()
+                    picture.layoutParams = LinearLayout.LayoutParams(maxW, Ui.dp(this@ChatActivity, 160))
+                    picture.setOnClickListener { MediaActivity.open(this@ChatActivity, file.absolutePath) }
+                    box.addView(picture)
+                    Thumbs.loadFile(this@ChatActivity, file.absolutePath, maxW) { bmp ->
                         if (bmp != null) {
-                            val picture = ImageView(this@ChatActivity)
-                            picture.scaleType = ImageView.ScaleType.CENTER_CROP
-                            picture.setImageBitmap(bmp)
-                            picture.background = Ui.round(Ui.CARD, Ui.dp(this@ChatActivity, 10))
-                            val maxW = (resources.displayMetrics.widthPixels * 0.62f).toInt()
                             val ratio = bmp.height.toFloat() / bmp.width.toFloat()
                             val h = (maxW * ratio).toInt()
                                 .coerceIn(Ui.dp(this@ChatActivity, 90), Ui.dp(this@ChatActivity, 280))
                             picture.layoutParams = LinearLayout.LayoutParams(maxW, h)
-                            picture.setOnClickListener { MediaActivity.open(this@ChatActivity, file.absolutePath) }
-                            box.addView(picture)
-                            shownPicture = true
+                            picture.setImageBitmap(bmp)
                         }
                     }
+                    shownPicture = true
                 }
             }
             val label = NotifMedia.isPlaceholder(m.body)
-            if (!shownPicture && label) {
+            val video = m.kind == "video" || NotifMedia.kindOf(m.body) == "video"
+            if (shownPicture && video) {
+                // The still that came with the notification is here; the video itself
+                // never leaves WhatsApp, so say where it can be watched.
+                val note = Ui.text(this@ChatActivity, getString(R.string.msg_video_note), 12f, 0xFFFFC46B.toInt())
+                note.maxWidth = (resources.displayMetrics.widthPixels * 0.74f).toInt()
+                val noteLp = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                noteLp.topMargin = Ui.dp(this@ChatActivity, 6)
+                box.addView(note, noteLp)
+            } else if (!shownPicture && video) {
+                val plain = Ui.text(this@ChatActivity, getString(R.string.msg_video_missing), 13f, Ui.MUT)
+                plain.maxWidth = (resources.displayMetrics.widthPixels * 0.74f).toInt()
+                box.addView(plain)
+            } else if (!shownPicture && label) {
                 // No picture came with the notification: say that, do not print a bare word.
                 val plain = Ui.text(this@ChatActivity, getString(R.string.msg_no_picture, m.body.trim()), 13f, Ui.MUT)
                 plain.maxWidth = (resources.displayMetrics.widthPixels * 0.74f).toInt()
                 box.addView(plain)
-            } else if (!label || m.body.trim().isNotEmpty() && !shownPicture) {
+            } else if (m.body.trim().isNotEmpty()) {
                 val body = Ui.text(this@ChatActivity, m.body, 14f, Ui.TEXT)
                 body.maxWidth = (resources.displayMetrics.widthPixels * 0.74f).toInt()
                 box.addView(body)
+            } else if (!shownPicture) {
+                // The notification carried nothing readable at all.
+                val plain = Ui.text(this@ChatActivity, getString(R.string.msg_nothing), 13f, Ui.MUT)
+                plain.maxWidth = (resources.displayMetrics.widthPixels * 0.74f).toInt()
+                box.addView(plain)
             }
             if (m.link.isNotEmpty()) {
                 val open = Ui.text(this@ChatActivity, getString(R.string.msg_open_link), 13f, Ui.ACCENT, true)
@@ -202,12 +217,38 @@ class ChatActivity : Activity() {
                 linkLp.topMargin = Ui.dp(this@ChatActivity, 6)
                 box.addView(open, linkLp)
             }
+            // One tap opens the app it came from: the only way to a video, and the
+            // way back to the chat itself.
+            val openApp = Ui.text(
+                this@ChatActivity,
+                getString(R.string.msg_open_app, Ui.appLabel(this@ChatActivity, m.pkg)),
+                12f, Ui.ACCENT, true
+            )
+            openApp.setOnClickListener { openSource(m.pkg) }
+            val openLp = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            openLp.topMargin = Ui.dp(this@ChatActivity, 6)
+            box.addView(openApp, openLp)
+
             val time = Ui.text(this@ChatActivity, Ui.whenText(this@ChatActivity, m.ts), 10f, Ui.MUT)
             time.gravity = Gravity.END
             box.addView(time)
 
             wrap.addView(box, Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             return wrap
+        }
+    }
+
+    private fun openSource(pkg: String) {
+        val intent = packageManager.getLaunchIntentForPackage(pkg)
+        if (intent == null) {
+            Toast.makeText(this, getString(R.string.no_source_app), Toast.LENGTH_SHORT).show()
+            return
+        }
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            startActivity(intent)
+        } catch (t: Throwable) {
+            Toast.makeText(this, getString(R.string.no_source_app), Toast.LENGTH_SHORT).show()
         }
     }
 

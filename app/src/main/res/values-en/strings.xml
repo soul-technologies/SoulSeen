@@ -66,7 +66,7 @@
     <string name="settings_notif_body">A small notification saying the app is running. Turn it off here.</string>
 
     <string name="settings_apps_title">Apps being collected</string>
-    <string name="settings_apps_body">Turn off any app whose messages you do not want here.</string>
+    <string name="settings_apps_body">Every app you install is read by default. Switch off any app whose messages you do not want here.</string>
 
     <string name="settings_storage_title">Statuses</string>
     <string name="settings_storage_auto">Reading WhatsApp\'s folder on the phone</string>
@@ -143,4 +143,13 @@
     <string name="problem_ok">OK</string>
     <string name="statuses_receipts_trade">But that is a trade: with read receipts off you also stop seeing other people\'s read receipts, group chats still show that you read and there is no way to turn that off, and you may also lose the list of who viewed your status.</string>
     <string name="settings_receipts_link">WhatsApp\'s page on read receipts</string>
+    <string name="msg_video_note">That is the still that came with the notification. The video itself never leaves the app it came from - tap Open below to watch it.</string>
+    <string name="msg_video_missing">Video - no still came with the notification.</string>
+    <string name="msg_nothing">The notification arrived with no text and no picture.</string>
+    <string name="msg_open_app">Open %1$s</string>
+    <string name="statuses_more">Show the rest (%1$d)</string>
+    <string name="settings_media_clear">Clear saved pictures</string>
+    <string name="settings_media_clear_q">This deletes the pictures the app saved from notifications. The messages stay.</string>
+    <string name="settings_media_cleared">Deleted %1$d pictures</string>
+    <string name="notif_rebinding">Trying to reconnect to notifications</string>
 </resources>

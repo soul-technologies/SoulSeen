@@ -47,10 +47,21 @@ object StatusCache {
 
     fun at(): Long = stamp
 
-    /** Scans in the background; the answer comes back on the main thread. */
+    private val waiting = ArrayList<(ScanResult?) -> Unit>()
+
+    /**
+     * Scans in the background; the answer comes back on the main thread for every
+     * caller. A caller that arrives while a scan is running waits for that one
+     * instead of being dropped - dropping it left the tab on "scanning" forever.
+     */
     fun scan(c: Context, done: (ScanResult?) -> Unit) {
-        if (busy) return
-        busy = true
+        synchronized(waiting) {
+            if (busy) {
+                waiting.add(done)
+                return
+            }
+            busy = true
+        }
         val app = c.applicationContext
         work.execute {
             val started = System.currentTimeMillis()
@@ -74,8 +85,14 @@ object StatusCache {
                 }
             }
             main.post {
-                busy = false
+                val also = synchronized(waiting) {
+                    busy = false
+                    val copy = ArrayList(waiting)
+                    waiting.clear()
+                    copy
+                }
                 done(result)
+                for (callback in also) callback(result)
             }
         }
     }

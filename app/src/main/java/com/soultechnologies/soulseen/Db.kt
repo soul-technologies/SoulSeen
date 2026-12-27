@@ -4,6 +4,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import java.io.File
 
 /**
  * The whole store: conversations and their messages, in one SQLite file inside
@@ -33,6 +34,7 @@ class Db private constructor(c: Context) : SQLiteOpenHelper(c, NAME, null, VERSI
                 "ts INTEGER NOT NULL," +
                 "media TEXT NOT NULL DEFAULT ''," +
                 "link TEXT NOT NULL DEFAULT ''," +
+                "kind TEXT NOT NULL DEFAULT ''," +
                 "dedupe TEXT NOT NULL)"
         )
         db.execSQL("CREATE UNIQUE INDEX idx_msg_dedupe ON msgs(dedupe)")
@@ -45,10 +47,13 @@ class Db private constructor(c: Context) : SQLiteOpenHelper(c, NAME, null, VERSI
             db.execSQL("ALTER TABLE msgs ADD COLUMN media TEXT NOT NULL DEFAULT ''")
             db.execSQL("ALTER TABLE msgs ADD COLUMN link TEXT NOT NULL DEFAULT ''")
         }
+        if (oldVersion < 3) {
+            db.execSQL("ALTER TABLE msgs ADD COLUMN kind TEXT NOT NULL DEFAULT ''")
+        }
     }
 
     /** Returns true when this message was new. Duplicates are dropped by the unique index. */
-    fun add(pkg: String, ckey: String, title: String, isGroup: Boolean, p: Parsed): Boolean {
+    fun add(pkg: String, ckey: String, title: String, isGroup: Boolean, p: Parsed, nid: String = ""): Boolean {
         val db = writableDatabase
         db.beginTransaction()
         try {
@@ -85,7 +90,11 @@ class Db private constructor(c: Context) : SQLiteOpenHelper(c, NAME, null, VERSI
             msg.put("ts", p.ts)
             msg.put("media", p.media)
             msg.put("link", p.link)
-            msg.put("dedupe", pkg + "|" + ckey + "|" + p.ts + "|" + p.body.hashCode())
+            msg.put("kind", p.kind)
+            // The notification's own key is part of this: two identical messages sent
+            // in the same second are two messages, while a notification the phone
+            // delivers twice is still one.
+            msg.put("dedupe", pkg + "|" + ckey + "|" + p.ts + "|" + p.sender + "|" + p.body.hashCode() + "|" + p.kind + "|" + nid)
             val row = db.insertWithOnConflict("msgs", null, msg, SQLiteDatabase.CONFLICT_IGNORE)
             if (row == -1L) {
                 db.setTransactionSuccessful()
@@ -148,7 +157,7 @@ class Db private constructor(c: Context) : SQLiteOpenHelper(c, NAME, null, VERSI
     fun messages(convId: Long): List<Msg> {
         val out = ArrayList<Msg>()
         readableDatabase.rawQuery(
-            "SELECT id, conv_id, pkg, sender, body, ts, media, link FROM msgs WHERE conv_id=? ORDER BY ts ASC",
+            "SELECT id, conv_id, pkg, sender, body, ts, media, link, kind FROM msgs WHERE conv_id=? ORDER BY ts ASC",
             arrayOf(convId.toString())
         ).use { c ->
             while (c.moveToNext()) {
@@ -156,7 +165,7 @@ class Db private constructor(c: Context) : SQLiteOpenHelper(c, NAME, null, VERSI
                     Msg(
                         c.getLong(0), c.getLong(1), c.getString(2) ?: "",
                         c.getString(3) ?: "", c.getString(4) ?: "", c.getLong(5),
-                        c.getString(6) ?: "", c.getString(7) ?: ""
+                        c.getString(6) ?: "", c.getString(7) ?: "", c.getString(8) ?: ""
                     )
                 )
             }
@@ -187,6 +196,7 @@ class Db private constructor(c: Context) : SQLiteOpenHelper(c, NAME, null, VERSI
     }
 
     fun deleteConversation(convId: Long) {
+        val files = mediaOf(convId)
         val db = writableDatabase
         db.beginTransaction()
         try {
@@ -196,6 +206,40 @@ class Db private constructor(c: Context) : SQLiteOpenHelper(c, NAME, null, VERSI
         } finally {
             db.endTransaction()
         }
+        for (path in files) try {
+            File(path).delete()
+        } catch (t: Throwable) {
+            // a picture that is already gone is not a problem
+        }
+    }
+
+    /** The pictures this conversation saved, so they go with it. */
+    private fun mediaOf(convId: Long): List<String> {
+        val out = ArrayList<String>()
+        readableDatabase.rawQuery("SELECT media FROM msgs WHERE conv_id=? AND media<>''", arrayOf(convId.toString())).use { c ->
+            while (c.moveToNext()) {
+                val path = c.getString(0) ?: continue
+                if (path.isNotEmpty()) out.add(path)
+            }
+        }
+        return out
+    }
+
+    /** Every saved picture, for the "clear pictures" button. */
+    fun allMedia(): List<String> {
+        val out = ArrayList<String>()
+        readableDatabase.rawQuery("SELECT media FROM msgs WHERE media<>''", null).use { c ->
+            while (c.moveToNext()) {
+                val path = c.getString(0) ?: continue
+                if (path.isNotEmpty()) out.add(path)
+            }
+        }
+        return out
+    }
+
+    /** Forgets the picture on every message, after the files themselves are deleted. */
+    fun clearMedia() {
+        writableDatabase.execSQL("UPDATE msgs SET media='' WHERE media<>''")
     }
 
     fun deleteAll() {
@@ -225,7 +269,7 @@ class Db private constructor(c: Context) : SQLiteOpenHelper(c, NAME, null, VERSI
 
     companion object {
         private const val NAME = "soulseen.db"
-        private const val VERSION = 2
+        private const val VERSION = 3
 
         @Volatile
         private var instance: Db? = null

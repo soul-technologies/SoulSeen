@@ -14,8 +14,8 @@ android {
         // 29 on purpose: on Android 10 it keeps legacy storage, which is the only
         // way to read WhatsApp's .Statuses folder there without root.
         targetSdk = 29
-        versionCode = 10
-        versionName = "1.2.4"
+        versionCode = 11
+        versionName = "1.2.5"
     }
 
     buildTypes {

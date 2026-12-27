@@ -12,6 +12,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.provider.Settings
+import android.service.notification.NotificationListenerService
 import android.util.Log
 
 class App : Application() {
@@ -61,6 +62,7 @@ object Notifier {
         val last = Prefs.lastCapture
         val text = when {
             !Keep.listenerEnabled(c) -> c.getString(R.string.notif_perm_missing)
+            !ListenerService.connected -> c.getString(R.string.notif_rebinding)
             last > 0L -> c.getString(R.string.notif_text_last, Ui.whenText(c, last))
             else -> c.getString(R.string.notif_text)
         }
@@ -120,20 +122,12 @@ object Keep {
     fun alive(c: Context) {
         try {
             if (listenerEnabled(c) && !ListenerService.connected) {
-                val component = ComponentName(c, ListenerService::class.java)
-                val pm = c.packageManager
-                pm.setComponentEnabledSetting(
-                    component,
-                    PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-                    PackageManager.DONT_KILL_APP
-                )
-                Thread.sleep(400L)
-                pm.setComponentEnabledSetting(
-                    component,
-                    PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
-                    PackageManager.DONT_KILL_APP
-                )
-                Log.i(App.TAG, "SEEN listener rebound")
+                // Ask the system to rebind. The old trick - switching the component off
+                // and on again with a sleep - could leave notification access switched
+                // off on MIUI, so the app captured nothing while its notification said
+                // it was watching.
+                NotificationListenerService.requestRebind(ComponentName(c, ListenerService::class.java))
+                Log.i(App.TAG, "SEEN listener rebind asked")
             }
         } catch (t: Throwable) {
             Log.w(App.TAG, "SEEN rebind failed", t)

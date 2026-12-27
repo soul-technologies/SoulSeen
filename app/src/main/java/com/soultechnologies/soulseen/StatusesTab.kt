@@ -30,6 +30,8 @@ class StatusesTab(private val a: MainActivity) {
     private var items: List<StatusItem> = emptyList()
     private var source = "none"
     private var busy = false
+    private var adapter: StatusAdapter? = null
+    private var shown = 0
 
     fun view(): View {
         val root = LinearLayout(a)
@@ -182,18 +184,44 @@ class StatusesTab(private val a: MainActivity) {
         }
     }
 
-    /** Builds the status rows into the page's own column, a few at a time is not needed: the list is small. */
+    /**
+     * Builds the status rows into the page's own column, forty at a time. Building
+     * every row up front on the main thread is what a big folder would feel like.
+     */
     private fun fillRows() {
         if (!::rows.isInitialized) return
         rows.removeAllViews()
-        if (items.isEmpty()) return
-        val adapter = StatusAdapter(items)
-        for (position in items.indices) {
+        adapter = StatusAdapter(items)
+        shown = 0
+        addPage()
+    }
+
+    private fun addPage() {
+        val adapter = adapter ?: return
+        val until = (shown + 40).coerceAtMost(items.size)
+        for (position in shown until until) {
             val row = adapter.getView(position, null, rows)
             val lp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             lp.bottomMargin = Ui.dp(a, 8)
             rows.addView(row, lp)
         }
+        shown = until
+        if (shown < items.size) {
+            val more = Ui.button(a, a.getString(R.string.statuses_more, items.size - shown))
+            more.setOnClickListener {
+                rows.removeView(more)
+                addPage()
+            }
+            val lp = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            lp.topMargin = Ui.dp(a, 6)
+            rows.addView(more, lp)
+        }
+    }
+
+    /** Scans now, whatever the saved answer says. */
+    fun rescan() {
+        if (busy) return
+        scan()
     }
 
     private fun scan() {

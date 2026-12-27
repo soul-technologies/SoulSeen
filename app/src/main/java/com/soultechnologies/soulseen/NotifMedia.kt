@@ -24,6 +24,16 @@ object NotifMedia {
         "مستند", "جهة اتصال", "الموقع", "صوت"
     )
 
+    /** "video" or "image" when the notification's own words say so, otherwise empty. */
+    fun kindOf(body: String): String {
+        val clean = body.trim().trim('"', '\'', '\u201c', '\u201d', '.', ' ', '\u200f', '\u200e').lowercase()
+        return when (clean) {
+            "video", "\u0641\u064a\u062f\u064a\u0648" -> "video"
+            "photo", "image", "\u0635\u0648\u0631\u0629", "\u0635\u0648\u0631\u0647" -> "image"
+            else -> ""
+        }
+    }
+
     fun isPlaceholder(body: String): Boolean {
         val clean = body.trim().trim('"', '\'', '“', '”', '.', ' ', '\u200f', '\u200e')
         if (clean.isEmpty()) return false
@@ -45,6 +55,25 @@ object NotifMedia {
             is Iterable<*> -> for (v in value) collectPictures(v, depth + 1, out)
             is Array<*> -> for (v in value) collectPictures(v, depth + 1, out)
         }
+    }
+
+    /** True when the notification carries an address that could be a picture, without opening it. */
+    fun hasUri(value: Any?): Boolean {
+        val found = ArrayList<String>()
+        collectUris(value, 0, found)
+        return found.isNotEmpty()
+    }
+
+    /** Deletes every picture the app saved from notifications. Returns how many went. */
+    fun clear(c: Context): Int {
+        val dir = File(c.filesDir, "media")
+        val files = dir.listFiles() ?: return 0
+        var gone = 0
+        for (f in files) {
+            if (f.isFile && f.delete()) gone++
+        }
+        Log.i(App.TAG, "SEEN media cleared n=" + gone)
+        return gone
     }
 
     /** Any content:// or file:// address in the extras that really opens to a picture. */
