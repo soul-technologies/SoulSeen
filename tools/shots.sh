@@ -183,6 +183,21 @@ sleep 5
 adb exec-out screencap -p > "$OUT/$API-09-photo-message.png"
 adb logcat -d > "$OUT/logcat.txt" 2>/dev/null || true
 
+# The whole path, with a WhatsApp-shaped notification: two messages from one sender,
+# pushed through the same code the real listener runs, and then found on the screen.
+adb shell am start -a android.intent.action.VIEW -d "soulseen://debug/simulate?pkg=com.whatsapp" -n "$ACT" >/dev/null 2>&1
+for i in $(seq 1 12); do
+  if adb logcat -d 2>/dev/null | grep -q "SEEN captured pkg=com.whatsapp"; then break; fi
+  sleep 1
+done
+sleep 2
+adb shell am start -a android.intent.action.VIEW -d "soulseen://tab/messages" -n "$ACT" >/dev/null 2>&1
+sleep 4
+adb exec-out screencap -p > "$OUT/$API-15-whatsapp-message.png"
+adb shell am start -a android.intent.action.VIEW -d "soulseen://chat?title=%D8%A3%D8%AD%D9%85%D8%AF" -n "$ACT" >/dev/null 2>&1
+sleep 4
+adb exec-out screencap -p > "$OUT/$API-16-whatsapp-chat.png"
+
 # A notification that is only a picture, with no words at all: it must be kept.
 adb shell am start -a android.intent.action.VIEW -d "soulseen://debug/piconly" -n "$ACT" >/dev/null 2>&1
 for i in $(seq 1 12); do
@@ -344,6 +359,7 @@ if [ "$API" = "29" ]; then
   fi
   check "SEEN media saved" "the picture in a notification was kept"
   check "SEEN picture only" "a notification that is only a picture was kept"
+  check "SEEN captured pkg=com.whatsapp" "a WhatsApp-shaped notification went all the way to the list"
   if grep -q "SEEN captured pkg=com.android.shell" "$OUT/logcat.txt"; then
     echo "ok: a notification from another app was captured"
   else

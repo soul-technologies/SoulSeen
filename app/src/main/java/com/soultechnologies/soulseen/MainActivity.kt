@@ -319,6 +319,29 @@ class MainActivity : Activity() {
                 }.start()
                 return
             }
+            "simulate" -> {
+                // Used by the test run: a WhatsApp-shaped notification pushed through
+                // the real capture path, so the whole way to the list is proven.
+                val pkg = data.getQueryParameter("pkg") ?: "com.whatsapp"
+                val extras = android.os.Bundle()
+                extras.putString("android.title", "أحمد")
+                extras.putString("android.text", "السلام عليكم، وصلت البيت؟")
+                val messages = ArrayList<android.os.Bundle>()
+                val one = android.os.Bundle()
+                one.putString("text", "السلام عليكم، وصلت البيت؟")
+                one.putString("sender", "أحمد")
+                one.putLong("time", System.currentTimeMillis())
+                messages.add(one)
+                val two = android.os.Bundle()
+                two.putString("text", "هتيجي بكرة الساعة كام؟")
+                two.putString("sender", "أحمد")
+                two.putLong("time", System.currentTimeMillis() + 1000L)
+                messages.add(two)
+                extras.putParcelableArrayList("android.messages", messages)
+                ListenerService.captureForTest(this, pkg, extras)
+                android.util.Log.i(App.TAG, "SEEN simulate pkg=" + pkg)
+                return
+            }
             "piconly" -> {
                 // Used by the test run: a notification that is only a picture, no words.
                 ListenerService.acceptSelf = true

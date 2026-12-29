@@ -1,6 +1,7 @@
 package com.soultechnologies.soulseen
 
 import android.app.Notification
+import android.content.Context
 import android.os.Bundle
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
@@ -15,6 +16,7 @@ class ListenerService : NotificationListenerService() {
 
     override fun onListenerConnected() {
         connected = true
+        instance = this
         Log.i(App.TAG, "SEEN listener connected")
         Notifier.update(this)
         Notifier.clearFix(this)
@@ -22,6 +24,7 @@ class ListenerService : NotificationListenerService() {
 
     override fun onListenerDisconnected() {
         connected = false
+        instance = null
         Log.i(App.TAG, "SEEN listener disconnected")
         Notifier.update(this)
     }
@@ -76,8 +79,16 @@ class ListenerService : NotificationListenerService() {
             Prefs.lastSkip = "no extras"
             return
         }
-        val flat = flatten(extras)
-        val app = applicationContext
+        capture(this, pkg, sbn.key ?: "", flatten(extras), sbn.postTime)
+    }
+
+    /**
+     * Everything after the flags: read the words, pull the picture, store it. It is
+     * one path, used by the real notification and by the test that fabricates a
+     * WhatsApp-shaped one, so the test proves the code he actually runs.
+     */
+    private fun capture(context: Context, pkg: String, nid: String, flat: Map<String, Any?>, postTime: Long) {
+        val app = context.applicationContext
         Prefs.noteKnown(pkg)
 
         // The picture rides along with the notification: copy it out before the
@@ -88,14 +99,14 @@ class ListenerService : NotificationListenerService() {
         // the notification callback thread is what made a picture message feel slow.
         val hasPicture = picture != null || NotifMedia.hasUri(flat)
 
-        var parsed = NotifParser.parse(flat, sbn.postTime)
+        var parsed = NotifParser.parse(flat, postTime)
         if (parsed.isEmpty() && hasPicture) {
             // A notification that is only a picture, with no words at all: keep it
             // and name it after the app instead of throwing the picture away.
             val who = (NotifParser.text(flat[NotifParser.K_TITLE]) ?: "").trim()
                 .ifEmpty { Packages.label(app, pkg) }
             Log.i(App.TAG, "SEEN picture only pkg=" + pkg)
-            parsed = listOf(Parsed(who, "", sbn.postTime, "", false))
+            parsed = listOf(Parsed(who, "", postTime, "", false))
         }
         if (parsed.isEmpty()) {
             Log.i(App.TAG, "SEEN skip pkg=" + pkg + " reason=no-text")
@@ -123,7 +134,7 @@ class ListenerService : NotificationListenerService() {
                     } else {
                         p.copy(link = NotifMedia.link(p.body) ?: "", kind = kindOf(p.body, ""))
                     }
-                    if (db.add(pkg, NotifParser.convKey(withMedia), NotifParser.convTitleOf(withMedia), withMedia.isGroup, withMedia, sbn.key ?: "")) added++
+                    if (db.add(pkg, NotifParser.convKey(withMedia), NotifParser.convTitleOf(withMedia), withMedia.isGroup, withMedia, nid)) added++
                 }
                 if (added > 0) {
                     Log.i(App.TAG, "SEEN captured pkg=" + pkg + " n=" + added)
@@ -151,6 +162,40 @@ class ListenerService : NotificationListenerService() {
     companion object {
         @Volatile
         var connected = false
+
+        /**
+         * Used by the test run: runs the real capture path on a fabricated
+         * notification, so a WhatsApp-shaped message can be followed from the
+         * extras all the way to the list on the screen.
+         */
+        fun captureForTest(c: Context, pkg: String, extras: Bundle) {
+            val flat = flatten(extras)
+            val service = instance
+            if (service != null) {
+                service.capture(service, pkg, "test", flat, System.currentTimeMillis())
+            } else {
+                captureStatic(c, pkg, flat)
+            }
+        }
+
+        private fun captureStatic(c: Context, pkg: String, flat: Map<String, Any?>) {
+            val app = c.applicationContext
+            Prefs.noteKnown(pkg)
+            val parsed = NotifParser.parse(flat, System.currentTimeMillis())
+            if (parsed.isEmpty()) return
+            try {
+                val db = Db.get(app)
+                for (p in parsed) {
+                    db.add(pkg, NotifParser.convKey(p), NotifParser.convTitleOf(p), p.isGroup, p, "test")
+                }
+            } catch (t: Throwable) {
+                Log.w(App.TAG, "SEEN store failed", t)
+            }
+        }
+
+        /** The running listener, so the test can use the same code path. */
+        @Volatile
+        var instance: ListenerService? = null
 
         /** Only the debug build turns this on, so a test can post itself a picture. */
         @Volatile
