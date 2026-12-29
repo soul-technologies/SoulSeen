@@ -167,4 +167,13 @@
     <string name="notif_fix_text">دوس هنا واتأكد إن الإذن مفتوح</string>
     <string name="diag_off">تطبيقات مقفولة: %1$s</string>
     <string name="diag_on_all">شغّل التطبيقات الأساسية</string>
+    <string name="home_no_access_title">إذن الإشعارات مقفول</string>
+    <string name="home_no_access_body">مفيش رسالة هتوصل للتطبيق غير لما الإذن ده يفتح. دوس الزرار واتأكد إن SoulSeen مفتوح في القائمة.</string>
+    <string name="home_no_listener_title">الإذن مفتوح بس التطبيق مش متصل</string>
+    <string name="home_no_listener_body">الإذن موجود، لكن التطبيق مش واصل للإشعارات دلوقتي. دوس الزيار ولو لسه مفيش حاجة، اقفل الإذن وافتحه تاني من الإعدادات.</string>
+    <string name="home_nothing_title">مفيش رسائل وصلت لسه</string>
+    <string name="home_nothing_body">أول ما رسالة توصل من أي تطبيق هتظهر هنا. لو متأكد إن فيه رسائل ومفيش حاجة بتظهر، افتح التشخيص وشوف السبب.</string>
+    <string name="home_open_settings">افتح إعدادات الإذن</string>
+    <string name="home_fix">حاول تاني</string>
+    <string name="home_diag">افتح التشخيص</string>
 </resources>

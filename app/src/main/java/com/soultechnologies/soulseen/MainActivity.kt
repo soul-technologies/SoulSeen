@@ -432,20 +432,11 @@ class MessagesTab(private val a: MainActivity) {
         root.orientation = LinearLayout.VERTICAL
         root.setPadding(Ui.dp(a, 12), Ui.dp(a, 2), Ui.dp(a, 12), 0)
 
+        // The home screen says out loud why it is empty, and offers the fix.
         banner = LinearLayout(a)
         banner.orientation = LinearLayout.VERTICAL
         banner.setPadding(Ui.dp(a, 14), Ui.dp(a, 14), Ui.dp(a, 14), Ui.dp(a, 14))
         banner.background = Ui.round(0xFF2A2118.toInt(), Ui.dp(a, 16))
-        banner.addView(Ui.text(a, a.getString(R.string.perm_title), 14f, 0xFFFFC46B.toInt(), true))
-        val body = Ui.text(a, a.getString(R.string.perm_body), 12f, Ui.MUT)
-        val bodyLp = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        bodyLp.topMargin = Ui.dp(a, 6)
-        banner.addView(body, bodyLp)
-        val go = Ui.button(a, a.getString(R.string.perm_button), true)
-        go.setOnClickListener { a.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
-        val goLp = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        goLp.topMargin = Ui.dp(a, 10)
-        banner.addView(go, goLp)
         root.addView(banner)
 
         search = EditText(a)
@@ -509,8 +500,67 @@ class MessagesTab(private val a: MainActivity) {
 
     fun refresh() {
         if (!::banner.isInitialized) return
-        banner.visibility = if (Keep.listenerEnabled(a)) View.GONE else View.VISIBLE
+        updateBanner()
         reload()
+    }
+
+    /**
+     * Three states, each said in one plain line with the button that fixes it:
+     * access off, access on but the listener not running, and access fine but
+     * nothing captured yet.
+     */
+    private fun updateBanner() {
+        if (!::banner.isInitialized) return
+        banner.removeAllViews()
+        val access = Keep.listenerEnabled(a)
+        val connected = ListenerService.connected
+        val ever = Prefs.seenCount > 0L || Db.get(a).stats().first > 0
+        val title: Int
+        val text: Int
+        var button: Int = 0
+        when {
+            !access -> {
+                title = R.string.home_no_access_title
+                text = R.string.home_no_access_body
+                button = R.string.home_open_settings
+            }
+            !connected -> {
+                title = R.string.home_no_listener_title
+                text = R.string.home_no_listener_body
+                button = R.string.home_fix
+            }
+            !ever -> {
+                title = R.string.home_nothing_title
+                text = R.string.home_nothing_body
+                button = R.string.home_diag
+            }
+            else -> {
+                banner.visibility = View.GONE
+                return
+            }
+        }
+        banner.visibility = View.VISIBLE
+        banner.addView(Ui.text(a, a.getString(title), 14f, 0xFFFFC46B.toInt(), true))
+        val body = Ui.text(a, a.getString(text), 12f, Ui.MUT)
+        val bodyLp = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        bodyLp.topMargin = Ui.dp(a, 6)
+        banner.addView(body, bodyLp)
+        val go = Ui.button(a, a.getString(button), true)
+        go.setOnClickListener {
+            when (button) {
+                R.string.home_fix -> {
+                    android.service.notification.NotificationListenerService.requestRebind(
+                        android.content.ComponentName(a, ListenerService::class.java)
+                    )
+                    a.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                }
+                R.string.home_diag -> a.show(3)
+                else -> a.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+            }
+        }
+        val goLp = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        goLp.topMargin = Ui.dp(a, 10)
+        banner.addView(go, goLp)
     }
 
     private fun reload() {

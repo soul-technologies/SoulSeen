@@ -167,4 +167,13 @@
     <string name="notif_fix_text">Tap here and check the access is on</string>
     <string name="diag_off">Switched off: %1$s</string>
     <string name="diag_on_all">Turn the main apps back on</string>
+    <string name="home_no_access_title">Notification access is off</string>
+    <string name="home_no_access_body">No message can reach the app until that access is on. Tap the button and make sure SoulSeen is switched on in the list.</string>
+    <string name="home_no_listener_title">Access is on but the app is not connected</string>
+    <string name="home_no_listener_body">The access is there, but the app is not receiving notifications right now. Tap the button; if nothing changes, switch the access off and on again in the settings.</string>
+    <string name="home_nothing_title">Nothing has arrived yet</string>
+    <string name="home_nothing_body">The first message from any app will appear here. If you know messages are arriving and nothing shows, open the diagnostics and look at the reason.</string>
+    <string name="home_open_settings">Open the access settings</string>
+    <string name="home_fix">Try again</string>
+    <string name="home_diag">Open the diagnostics</string>
 </resources>
