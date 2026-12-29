@@ -514,7 +514,9 @@ class MessagesTab(private val a: MainActivity) {
         banner.removeAllViews()
         val access = Keep.listenerEnabled(a)
         val connected = ListenerService.connected
-        val ever = Prefs.seenCount > 0L || Db.get(a).stats().first > 0
+        // Only a stored message counts as "it works": the system's own notifications
+        // are seen all the time and would hide the very line he needs to read.
+        val ever = Db.get(a).stats().first > 0
         val title: Int
         val text: Int
         var button: Int = 0
