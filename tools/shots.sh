@@ -450,13 +450,18 @@ sleep 4
 # The diagnostics card answers "why is nothing arriving" from his own phone.
 adb shell am start -a android.intent.action.VIEW -d "soulseen://tab/settings" -n "$ACT" >/dev/null 2>&1
 sleep 3
-# Scrolled in small steps so the diagnostics card itself is caught on camera.
-for step in a b c; do
-  for i in 1 2; do adb shell input swipe 400 1250 400 300 150 >/dev/null 2>&1; done
-  sleep 2
-  adb exec-out screencap -p > "$OUT/$API-14-diagnostics-$step.png"
+# One swipe at a time until the diagnostics card is on the screen, then photograph it.
+for i in $(seq 1 8); do
+  adb shell input swipe 400 1250 400 500 200 >/dev/null 2>&1
+  sleep 1
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
-  adb shell cat /sdcard/ui.xml > "$OUT/diagnostics-$step.xml" 2>/dev/null || true
+  adb shell cat /sdcard/ui.xml > /tmp/ui.xml 2>/dev/null || true
+  if grep -q "التشخيص\|Diagnostics" /tmp/ui.xml 2>/dev/null; then
+    adb exec-out screencap -p > "$OUT/$API-14-diagnostics.png"
+    cp /tmp/ui.xml "$OUT/diagnostics.xml" 2>/dev/null || true
+    echo "ok: the diagnostics card was found on screen after $i swipes"
+    break
+  fi
 done
 
 # The record card sits at the bottom of Settings, so the page is scrolled down to it.
