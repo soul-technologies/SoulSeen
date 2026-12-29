@@ -17,6 +17,7 @@ class ListenerService : NotificationListenerService() {
         connected = true
         Log.i(App.TAG, "SEEN listener connected")
         Notifier.update(this)
+        Notifier.clearFix(this)
     }
 
     override fun onListenerDisconnected() {
@@ -38,21 +39,43 @@ class ListenerService : NotificationListenerService() {
         val pkg = sbn.packageName ?: return
         val self = pkg == packageName
         if (self && !acceptSelf) return
+
+        // Everything the listener sees is counted, so the app can answer "why is
+        // nothing arriving" on his own phone instead of us guessing from an emulator.
+        Prefs.seenCount = Prefs.seenCount + 1
+        Prefs.lastSeenPkg = pkg
+        Prefs.lastSeenAt = System.currentTimeMillis()
+
         val n = sbn.notification ?: return
         val flags = n.flags
-        if (flags and Notification.FLAG_ONGOING_EVENT != 0) return
-        if (flags and Notification.FLAG_GROUP_SUMMARY != 0) return
-        if (flags and Notification.FLAG_FOREGROUND_SERVICE != 0) return
+        if (flags and Notification.FLAG_ONGOING_EVENT != 0) {
+            Prefs.lastSkip = "ongoing"
+            return
+        }
+        if (flags and Notification.FLAG_GROUP_SUMMARY != 0) {
+            // The summary of several chats carries no message of its own.
+            Prefs.lastSkip = "summary"
+            return
+        }
+        if (flags and Notification.FLAG_FOREGROUND_SERVICE != 0) {
+            Prefs.lastSkip = "foreground service"
+            return
+        }
         // Every app he installs is read by default; the phone's own system apps are
         // off until he turns one on. Either way it shows up in Settings, so he can
         // switch it off or on without waiting for it to post something first.
         if (!self && !Prefs.capture(pkg, Packages.defaultOn(this, pkg))) {
             Log.i(App.TAG, "SEEN skip pkg=" + pkg + " reason=not-enabled")
+            Prefs.lastSkip = "not-enabled"
             Prefs.noteKnown(pkg)
             return
         }
 
-        val extras = n.extras ?: return
+        val extras = n.extras
+        if (extras == null) {
+            Prefs.lastSkip = "no extras"
+            return
+        }
         val flat = flatten(extras)
         val app = applicationContext
         Prefs.noteKnown(pkg)
@@ -76,6 +99,7 @@ class ListenerService : NotificationListenerService() {
         }
         if (parsed.isEmpty()) {
             Log.i(App.TAG, "SEEN skip pkg=" + pkg + " reason=no-text")
+            Prefs.lastSkip = "no-text"
             return
         }
         worker.execute {
@@ -104,10 +128,15 @@ class ListenerService : NotificationListenerService() {
                 if (added > 0) {
                     Log.i(App.TAG, "SEEN captured pkg=" + pkg + " n=" + added)
                     Prefs.lastCapture = System.currentTimeMillis()
+                    Prefs.lastSkip = ""
+                    Prefs.lastError = ""
                     Notifier.update(app)
+                } else {
+                    Prefs.lastSkip = "already stored"
                 }
             } catch (t: Throwable) {
                 Log.w(App.TAG, "SEEN store failed", t)
+                Prefs.lastError = t.javaClass.simpleName + ": " + (t.message ?: "")
             }
         }
     }

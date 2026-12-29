@@ -117,6 +117,37 @@ object Prefs {
             sp.edit().putString("safTree", v).apply()
         }
 
+    /** What the listener has seen, so the app can answer "why is nothing arriving". */
+    var seenCount: Int
+        get() = sp.getInt("seenCount", 0)
+        set(v) {
+            sp.edit().putInt("seenCount", v).apply()
+        }
+
+    var lastSeenPkg: String
+        get() = sp.getString("lastSeenPkg", "") ?: ""
+        set(v) {
+            sp.edit().putString("lastSeenPkg", v).apply()
+        }
+
+    var lastSeenAt: Long
+        get() = sp.getLong("lastSeenAt", 0L)
+        set(v) {
+            sp.edit().putLong("lastSeenAt", v).apply()
+        }
+
+    var lastSkip: String
+        get() = sp.getString("lastSkip", "") ?: ""
+        set(v) {
+            sp.edit().putString("lastSkip", v).apply()
+        }
+
+    var lastError: String
+        get() = sp.getString("lastError", "") ?: ""
+        set(v) {
+            sp.edit().putString("lastError", v).apply()
+        }
+
     /** The last problem record he has already been shown, so it is not shown twice. */
     var lastProblemShown: Long
         get() = sp.getLong("problemShown", 0L)

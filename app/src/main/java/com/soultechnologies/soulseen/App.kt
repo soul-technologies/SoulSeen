@@ -22,6 +22,10 @@ class App : Application() {
         // First, before any screen: a crash or a frozen screen must be written down
         // even when the app never gets far enough to show anything.
         Diag.install(this)
+        // Opening the app is the moment to notice a dead listener and ask for it back.
+        if (Keep.listenerEnabled(this) && !ListenerService.connected) {
+            NotificationListenerService.requestRebind(ComponentName(this, ListenerService::class.java))
+        }
         Notifier.ensureChannel(this)
         Keep.schedule(this)
         Notifier.update(this)
@@ -87,6 +91,36 @@ object Notifier {
         }
     }
 
+    private const val FIX_ID = 1002
+
+    /** When notification access looks granted but nothing is arriving, say it out loud. */
+    fun fixAccess(c: Context) {
+        val nm = c.getSystemService(NotificationManager::class.java) ?: return
+        ensureChannel(c)
+        val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+        val pending = PendingIntent.getActivity(
+            c, 1, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val n = Notification.Builder(c, CHANNEL)
+            .setSmallIcon(R.drawable.ic_eye)
+            .setContentTitle(c.getString(R.string.notif_fix_title))
+            .setContentText(c.getString(R.string.notif_fix_text))
+            .setContentIntent(pending)
+            .setAutoCancel(true)
+            .setOnlyAlertOnce(true)
+            .build()
+        try {
+            nm.notify(FIX_ID, n)
+        } catch (t: Throwable) {
+            Log.w(App.TAG, "SEEN fix notify failed", t)
+        }
+    }
+
+    fun clearFix(c: Context) {
+        c.getSystemService(NotificationManager::class.java)?.cancel(FIX_ID)
+    }
+
     fun cancel(c: Context) {
         c.getSystemService(NotificationManager::class.java)?.cancel(ID)
     }
@@ -128,6 +162,17 @@ object Keep {
                 // it was watching.
                 NotificationListenerService.requestRebind(ComponentName(c, ListenerService::class.java))
                 Log.i(App.TAG, "SEEN listener rebind asked")
+                // Give it a moment; if it still does not come back, put something in
+                // front of him that fixes it with one tap instead of staying quiet.
+                try {
+                    Thread.sleep(1500L)
+                } catch (e: InterruptedException) {
+                    return
+                }
+                if (!ListenerService.connected) {
+                    Notifier.fixAccess(c)
+                    Log.i(App.TAG, "SEEN listener still down, asking him to fix access")
+                }
             }
         } catch (t: Throwable) {
             Log.w(App.TAG, "SEEN rebind failed", t)

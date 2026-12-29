@@ -152,4 +152,19 @@
     <string name="settings_media_clear_q">This deletes the pictures the app saved from notifications. The messages stay.</string>
     <string name="settings_media_cleared">Deleted %1$d pictures</string>
     <string name="notif_rebinding">Trying to reconnect to notifications</string>
+    <string name="settings_diag_title">Diagnostics</string>
+    <string name="diag_access_on">Notification access: on</string>
+    <string name="diag_access_off">Notification access: off - it has to be turned on in the phone settings</string>
+    <string name="diag_connected">Listener: connected</string>
+    <string name="diag_disconnected">Listener: not connected</string>
+    <string name="diag_seen">Notifications the app received: %1$d</string>
+    <string name="diag_last">Last notification: %1$s - %2$s</string>
+    <string name="diag_last_none">Last notification: none at all</string>
+    <string name="diag_skip">Last thing skipped: %1$s</string>
+    <string name="diag_error">Last error: %1$s</string>
+    <string name="diag_share">Share the diagnostics</string>
+    <string name="notif_fix_title">SoulSeen cannot see notifications</string>
+    <string name="notif_fix_text">Tap here and check the access is on</string>
+    <string name="diag_off">Switched off: %1$s</string>
+    <string name="diag_on_all">Turn the main apps back on</string>
 </resources>

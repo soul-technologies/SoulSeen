@@ -227,6 +227,53 @@ class SettingsTab(private val a: MainActivity) {
         clearLp.topMargin = Ui.dp(a, 6)
         data.addView(clearMedia, clearLp)
 
+        // Diagnostics: what the listener has actually seen, so "nothing arrives" can
+        // be answered from his own phone.
+        val diag = section(a.getString(R.string.settings_diag_title))
+        val access = Keep.listenerEnabled(a)
+        val lines = ArrayList<String>()
+        lines.add(a.getString(if (access) R.string.diag_access_on else R.string.diag_access_off))
+        lines.add(a.getString(if (ListenerService.connected) R.string.diag_connected else R.string.diag_disconnected))
+        lines.add(a.getString(R.string.diag_seen, Prefs.seenCount))
+        if (Prefs.lastSeenAt > 0L) {
+            val who = if (Prefs.lastSeenPkg.isEmpty()) "?" else Ui.appLabel(a, Prefs.lastSeenPkg)
+            lines.add(a.getString(R.string.diag_last, who, Ui.whenText(a, Prefs.lastSeenAt)))
+        } else {
+            lines.add(a.getString(R.string.diag_last_none))
+        }
+        // Which of the apps he talks on are switched off, said plainly.
+        val off = ArrayList<String>()
+        for (pkg in Prefs.DEFAULT_ON) if (!Prefs.capture(pkg, true)) off.add(Ui.appLabel(a, pkg))
+        if (off.isNotEmpty()) lines.add(a.getString(R.string.diag_off, off.joinToString(", ")))
+        if (Prefs.lastSkip.isNotEmpty()) lines.add(a.getString(R.string.diag_skip, Prefs.lastSkip))
+        if (Prefs.lastError.isNotEmpty()) lines.add(a.getString(R.string.diag_error, Prefs.lastError))
+        val diagText = lines.joinToString("\n")
+        val diagBody = body(diag, diagText)
+        diagBody.setTextIsSelectable(true)
+        val shareDiag = Ui.button(a, a.getString(R.string.diag_share), true)
+        shareDiag.setOnClickListener {
+            Diag.share(
+                a,
+                diagText + "\n\nSoulSeen " + BuildConfig.VERSION_NAME + "\n" +
+                    Build.MANUFACTURER + " " + Build.MODEL + "\nAndroid " + Build.VERSION.RELEASE +
+                    " (SDK " + Build.VERSION.SDK_INT + ")"
+            )
+        }
+        val shareDiagLp = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        shareDiagLp.topMargin = Ui.dp(a, 10)
+        diag.addView(shareDiag, shareDiagLp)
+
+        if (off.isNotEmpty()) {
+            val all = Ui.button(a, a.getString(R.string.diag_on_all))
+            all.setOnClickListener {
+                for (pkg in Prefs.DEFAULT_ON) Prefs.setCapture(pkg, true)
+                refresh()
+            }
+            val allLp = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            allLp.topMargin = Ui.dp(a, 6)
+            diag.addView(all, allLp)
+        }
+
         // Last problem: what the app wrote down when something went wrong.
         val problem = section(a.getString(R.string.problem_title))
         val record = Diag.last(a)

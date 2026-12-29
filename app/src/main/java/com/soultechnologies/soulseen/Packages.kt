@@ -23,7 +23,17 @@ object Packages {
         false
     }
 
-    fun defaultOn(c: Context, pkg: String): Boolean = pkg != c.packageName && !isSystem(c, pkg)
+    /**
+     * The apps he talks on are read even when the phone shipped with them, because
+     * a preinstalled WhatsApp would otherwise be switched off by the system rule and
+     * he would see an empty list. Everything else: his own apps on, the phone's own
+     * system apps off until he turns one on.
+     */
+    fun defaultOn(c: Context, pkg: String): Boolean {
+        if (pkg == c.packageName) return false
+        if (Prefs.DEFAULT_ON.contains(pkg)) return true
+        return !isSystem(c, pkg)
+    }
 
     fun label(c: Context, pkg: String): String = Ui.appLabel(c, pkg)
 }

@@ -26,8 +26,14 @@ object NotifParser {
         val out = ArrayList<Parsed>()
 
         val raw = extras[K_MSGS]
-        if (raw is List<*>) {
-            for (item in raw) {
+        // Some phones hand the messages over as an array rather than a list.
+        val list: List<*>? = when (raw) {
+            is List<*> -> raw
+            is Array<*> -> raw.toList()
+            else -> null
+        }
+        if (list != null) {
+            for (item in list) {
                 val map = item as? Map<*, *> ?: continue
                 val body = (text(map["text"]) ?: "").trim()
                 if (body.isEmpty()) continue
@@ -44,7 +50,13 @@ object NotifParser {
         }
 
         if (out.isEmpty()) {
-            val body = ((text(extras[K_BIG]) ?: text(extras[K_TEXT])) ?: "").trim()
+            val lines = extras["android.textLines"]
+            val joined = if (lines is List<*> && lines.isNotEmpty()) {
+                lines.mapNotNull { text(it) }.joinToString("\n").trim()
+            } else {
+                ""
+            }
+            val body = (joined.ifEmpty { (text(extras[K_BIG]) ?: text(extras[K_TEXT])) ?: "" }).trim()
             if (body.isNotEmpty() && body != title) {
                 val isGroup = groupFlag ?: convTitle.isNotEmpty()
                 val who = if (isGroup && convTitle.isNotEmpty()) convTitle else title

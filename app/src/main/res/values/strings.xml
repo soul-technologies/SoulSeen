@@ -152,4 +152,19 @@
     <string name="settings_media_clear_q">ده بيمسح الصور اللي التطبيق حفظها من الإشعارات. الرسائل نفسها هتفضل مكانها.</string>
     <string name="settings_media_cleared">اتمسحت %1$d صورة</string>
     <string name="notif_rebinding">بيحاول يتوصل بالإشعارات تاني</string>
+    <string name="settings_diag_title">التشخيص</string>
+    <string name="diag_access_on">إذن الإشعارات: مفعّل</string>
+    <string name="diag_access_off">إذن الإشعارات: مقفول — لازم يتفتح من إعدادات الموبايل</string>
+    <string name="diag_connected">الاتصال بالإشعارات: متصل</string>
+    <string name="diag_disconnected">الاتصال بالإشعارات: مش متصل</string>
+    <string name="diag_seen">إشعارات وصلت للتطبيق: %1$d</string>
+    <string name="diag_last">آخر إشعار: %1$s — %2$s</string>
+    <string name="diag_last_none">آخر إشعار: مفيش ولا واحد</string>
+    <string name="diag_skip">آخر حاجة اتخطت: %1$s</string>
+    <string name="diag_error">آخر خطأ: %1$s</string>
+    <string name="diag_share">شارك التشخيص</string>
+    <string name="notif_fix_title">SoulSeen مش شايف الإشعارات</string>
+    <string name="notif_fix_text">دوس هنا واتأكد إن الإذن مفتوح</string>
+    <string name="diag_off">تطبيقات مقفولة: %1$s</string>
+    <string name="diag_on_all">شغّل التطبيقات الأساسية</string>
 </resources>

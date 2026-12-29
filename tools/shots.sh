@@ -447,6 +447,15 @@ tap_text "تمام" || tap_text "OK" || true
 sleep 2
 adb shell am start -a android.intent.action.VIEW -d "soulseen://tab/settings" -n "$ACT" >/dev/null 2>&1
 sleep 4
+# The diagnostics card answers "why is nothing arriving" from his own phone.
+adb shell am start -a android.intent.action.VIEW -d "soulseen://tab/settings" -n "$ACT" >/dev/null 2>&1
+sleep 3
+for i in 1 2 3 4; do adb shell input swipe 400 1250 400 300 150 >/dev/null 2>&1; done
+sleep 2
+adb exec-out screencap -p > "$OUT/$API-14-diagnostics.png"
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+adb shell cat /sdcard/ui.xml > "$OUT/diagnostics.xml" 2>/dev/null || true
+
 # The record card sits at the bottom of Settings, so the page is scrolled down to it.
 for i in 1 2 3 4 5 6 7 8; do adb shell input swipe 400 1250 400 300 150 >/dev/null 2>&1; done
 sleep 3

@@ -3,7 +3,9 @@ package com.soultechnologies.soulseen
 import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteException
 import android.database.sqlite.SQLiteOpenHelper
+import android.util.Log
 import java.io.File
 
 /**
@@ -42,6 +44,59 @@ class Db private constructor(c: Context) : SQLiteOpenHelper(c, NAME, null, VERSI
         db.execSQL("CREATE INDEX idx_msg_ts ON msgs(ts)")
     }
 
+    override fun onOpen(db: SQLiteDatabase) {
+        super.onOpen(db)
+        // A file left half-upgraded by an interrupted install heals here instead of
+        // swallowing every message the app tries to store.
+        repair(db)
+    }
+
+    /**
+     * Makes sure the message table and its columns exist. It is deliberately
+     * forgiving: every step is safe to run on a healthy database.
+     */
+    private fun repair(db: SQLiteDatabase) {
+        try {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS convs (" +
+                    "id INTEGER PRIMARY KEY AUTOINCREMENT," +
+                    "pkg TEXT NOT NULL," +
+                    "ckey TEXT NOT NULL," +
+                    "title TEXT NOT NULL," +
+                    "is_group INTEGER NOT NULL DEFAULT 0," +
+                    "last_ts INTEGER NOT NULL DEFAULT 0," +
+                    "last_text TEXT NOT NULL DEFAULT '')"
+            )
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS idx_conv ON convs(pkg, ckey)")
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS msgs (" +
+                    "id INTEGER PRIMARY KEY AUTOINCREMENT," +
+                    "conv_id INTEGER NOT NULL," +
+                    "pkg TEXT NOT NULL," +
+                    "sender TEXT NOT NULL DEFAULT ''," +
+                    "body TEXT NOT NULL," +
+                    "ts INTEGER NOT NULL," +
+                    "media TEXT NOT NULL DEFAULT ''," +
+                    "link TEXT NOT NULL DEFAULT ''," +
+                    "kind TEXT NOT NULL DEFAULT ''," +
+                    "dedupe TEXT NOT NULL)"
+            )
+            val have = HashSet<String>()
+            db.rawQuery("PRAGMA table_info(msgs)", null).use { c ->
+                val at = c.getColumnIndex("name")
+                while (c.moveToNext()) if (at >= 0) have.add(c.getString(at))
+            }
+            if (!have.contains("media")) db.execSQL("ALTER TABLE msgs ADD COLUMN media TEXT NOT NULL DEFAULT ''")
+            if (!have.contains("link")) db.execSQL("ALTER TABLE msgs ADD COLUMN link TEXT NOT NULL DEFAULT ''")
+            if (!have.contains("kind")) db.execSQL("ALTER TABLE msgs ADD COLUMN kind TEXT NOT NULL DEFAULT ''")
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS idx_msg_dedupe ON msgs(dedupe)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS idx_msg_conv ON msgs(conv_id, ts)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS idx_msg_ts ON msgs(ts)")
+        } catch (t: Throwable) {
+            Log.w(App.TAG, "SEEN db repair failed", t)
+        }
+    }
+
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         if (oldVersion < 2) {
             db.execSQL("ALTER TABLE msgs ADD COLUMN media TEXT NOT NULL DEFAULT ''")
@@ -54,6 +109,23 @@ class Db private constructor(c: Context) : SQLiteOpenHelper(c, NAME, null, VERSI
 
     /** Returns true when this message was new. Duplicates are dropped by the unique index. */
     fun add(pkg: String, ckey: String, title: String, isGroup: Boolean, p: Parsed, nid: String = ""): Boolean {
+        return try {
+            addInner(pkg, ckey, title, isGroup, p, nid)
+        } catch (e: SQLiteException) {
+            val said = e.message ?: ""
+            if (said.contains("no column", true) || said.contains("no such table", true)) {
+                // The file was in a state the migration did not expect: repair it and
+                // try once more rather than losing the message.
+                Log.w(App.TAG, "SEEN db repaired after " + said)
+                repair(writableDatabase)
+                addInner(pkg, ckey, title, isGroup, p, nid)
+            } else {
+                throw e
+            }
+        }
+    }
+
+    private fun addInner(pkg: String, ckey: String, title: String, isGroup: Boolean, p: Parsed, nid: String): Boolean {
         val db = writableDatabase
         db.beginTransaction()
         try {
